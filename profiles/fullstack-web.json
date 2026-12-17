@@ -1,0 +1,45 @@
+{
+  "name": "fullstack-web",
+  "title": "Full-Stack Web",
+  "description": "Web applications (React/Next/Vite/Vue + TypeScript/Python/PHP APIs + SQL + SEO + A11y).",
+  "skills": [
+    "frontend-craft",
+    "ui-motion-microinteractions",
+    "humanizer-copy",
+    "accessibility-a11y",
+    "seo-growth",
+    "i18n-localization",
+    "typescript-node-craft",
+    "python-systems-craft",
+    "php-modern-backend",
+    "backend-architect",
+    "fullstack-integrator",
+    "sql-database-architect",
+    "database-migrations",
+    "api-docs-openapi",
+    "security-auditor",
+    "debugger-rootcause",
+    "qa-code-reviewer",
+    "testing-strategy",
+    "performance-optimizer",
+    "memory-curator"
+  ],
+  "auditors": [
+    "secret_scanner",
+    "security_code_auditor",
+    "frontend_auditor",
+    "seo_a11y_auditor",
+    "code_quality_auditor",
+    "dependency_auditor",
+    "sql_schema_auditor",
+    "api_contract_auditor"
+  ],
+  "workflows": [
+    "build-project",
+    "polish-frontend",
+    "full-audit",
+    "save-to-brain",
+    "reuse-from-brain",
+    "deep-review"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "name": "cloud-go-devops",
+  "title": "Cloud, Go, Linux & SRE",
+  "description": "Go concurrency services, Linux hardening, Docker/Compose, observability, and release engineering.",
+  "skills": [
+    "go-concurrency-craft",
+    "cloud-linux-networking",
+    "devops-infra",
+    "observability-sre",
+    "backend-architect",
+    "sql-database-architect",
+    "database-migrations",
+    "api-docs-openapi",
+    "security-auditor",
+    "git-release-engineering",
+    "software-architecture-adr",
+    "debugger-rootcause",
+    "qa-code-reviewer",
+    "memory-curator"
+  ],
+  "auditors": [
+    "secret_scanner",
+    "security_code_auditor",
+    "docker_infra_auditor",
+    "dependency_auditor",
+    "api_contract_auditor",
+    "architecture_dep_auditor",
+    "license_compliance_auditor"
+  ],
+  "workflows": [
+    "init-project-brain",
+    "full-audit",
+    "debug-incident",
+    "prepare-release",
+    "deep-review",
+    "save-to-brain"
+  ]
+}

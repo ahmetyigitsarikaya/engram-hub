@@ -1,0 +1,8 @@
+{
+  "name": "all",
+  "title": "All Skills & Auditors",
+  "description": "Enables every installed skill, workflow, and built-in auditor in engram-hub.",
+  "skills": ["*"],
+  "auditors": ["*"],
+  "workflows": ["*"]
+}

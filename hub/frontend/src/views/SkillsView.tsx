@@ -172,6 +172,17 @@ export function SkillsView({ skills, workflows, initialSkillId, onRefresh, onAct
                 >
                   <div className="flex items-center gap-2">
                     <span className="truncate font-mono text-xs font-medium text-[#F4F5F7]">{sk.id}</span>
+                    {typeof sk.approx_tokens === "number" && (
+                      <span
+                        className={`rounded border px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+                          sk.health_status === "warn"
+                            ? "border-[#F59E0B]/30 bg-[#F59E0B]/10 text-[#FBBF24]"
+                            : "border-white/[0.08] bg-[#0B0C0F] text-[#9CA3AF]"
+                        }`}
+                      >
+                        ~{sk.approx_tokens}t
+                      </span>
+                    )}
                     {sk.origin === "custom" && (
                       <span className="rounded border border-[#38BDF8]/30 bg-[#38BDF8]/10 px-1.5 py-0.5 font-mono text-[10px] text-[#38BDF8]">
                         custom

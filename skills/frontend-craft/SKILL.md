@@ -29,32 +29,31 @@ priority: critical
 Every interface must look designed for **this specific product**, never stamped from an AI template factory. Richness belongs to one or two deliberate content moments (a sharp chart, a real product preview, a tactile visual), while navigation, panels, borders, and chrome stay calm and quiet.
 
 ## 1. Mandatory Direction Contract (Before Writing Code)
-Before writing JSX/HTML/CSS for any new screen or redesign, establish a 5-line **Direction Contract** derived from the product domain (never from generic buzzwords like *modern, sleek, clean, premium*):
+Before writing JSX/HTML/CSS for any new screen or redesign, establish a 5-line **Direction Contract** derived from the product domain (never generic words like *modern, sleek, clean, premium*):
 1. **Product**: What it does and for whom in one plain sentence.
 2. **Character**: 2–3 concrete tactile adjectives (e.g., *exact, calm, warm* or *dense, crisp, nocturnal*).
-3. **World**: The physical material world it belongs to (e.g., paper & ink, precision instruments, editorial print). This determines neutral tinting.
-4. **Focal Moment**: 1–2 elements that carry visual weight (a primary chart, an authentic product canvas, a sharp typographic hero). Everything else recedes.
-5. **Signature Detail**: One subtle, repeatable motif (e.g., hairline keycaps, live status dot, tabular mono metadata). Never stack five gimmicks.
+3. **World**: Its physical material world (paper & ink, precision instruments, editorial print) setting neutral tinting.
+4. **Focal Moment**: 1–2 elements carrying visual weight (primary chart, real product canvas, sharp typographic hero).
+5. **Signature Detail**: One subtle, repeatable motif (hairline keycaps, live status dot, tabular mono metadata).
 
 ## 2. Visual Restraint & Color Token Discipline
-- **Semantic Tokens Only**: Define and consume CSS custom properties (`--bg-canvas`, `--bg-surface`, `--bg-elevated`, `--border-hairline`, `--text-primary`, `--text-secondary`, `--text-muted`, `--accent-primary`) from [templates/theme-tokens.css](./templates/theme-tokens.css). Never scatter raw hex or arbitrary Tailwind hues across components.
-- **60-30-10 Restraint**: One tinted neutral ramp (graphite, zinc, or warm stone) covers 90% of surfaces and text; **one** intentional accent color marks primary actions, active selections, and key metrics.
-- **Dark & OLED-Black Discipline**: Build depth through deliberate surface steps (`#000000` / `#090A0C` -> `#111317` -> `#181B21`) and quiet 1px hairlines (`rgba(255,255,255,0.08)`), NOT fuzzy drop shadows or glowing neon outlines.
-- **Contrast Gate**: Body text and accent buttons MUST achieve at least `4.5:1` contrast (`3:1` for large display text / UI borders).
+- **Semantic Tokens Only**: Consume CSS custom properties (`--bg-canvas`, `--bg-surface`, `--bg-elevated`, `--border-hairline`, `--text-primary`, `--text-secondary`, `--text-muted`, `--accent-primary`) from [templates/theme-tokens.css](./templates/theme-tokens.css). Never scatter raw hex across components.
+- **60-30-10 Restraint**: One tinted neutral ramp covers 90% of surfaces/text; **one** intentional accent marks primary actions and key metrics.
+- **Dark & OLED-Black Discipline**: Build depth via surface steps (`#000000`/`#090A0C` -> `#111317` -> `#181B21`) and quiet 1px hairlines (`rgba(255,255,255,0.08)`), NOT drop shadows or neon glows.
+- **Contrast Gate**: Body text and accent buttons MUST achieve `>= 4.5:1` contrast (`3:1` for large display/borders).
 
 ## 3. Typography & Hierarchy
-- **Max 2 Font Families**: 1 primary grotesque/geometric or editorial sans + 1 monospace for metrics, code, timestamps, and shortcuts.
-- **Hierarchy via Size & Tone, Not Weight Spam**: Rely primarily on weights `400` and `500` (`600` sparingly). Use tight tracking (`-0.025em` to `-0.04em`) ONLY on large display headlines; never apply negative tracking to body or micro text.
-- **Tabular Numerals**: Always apply `font-variant-numeric: tabular-nums` (`tabular-nums`) to dashboards, prices, counters, tables, and KPIs.
-- **Sentence Case**: Use sentence case for navigation, section headings, and buttons (`Paid this month`, not `PAID THIS MONTH` with wide tracking).
+- **Max 2 Font Families**: 1 grotesque/geometric/editorial sans + 1 monospace for metrics, code, timestamps, and shortcuts.
+- **Size & Tone Over Weight Spam**: Rely on weights `400`/`500` (`600` sparingly). Tight tracking (`-0.025em` to `-0.04em`) ONLY on large display headlines; never negative tracking on body/micro text.
+- **Tabular Numerals & Sentence Case**: Apply `tabular-nums` to KPIs, prices, and tables. Use sentence case for nav, headings, and buttons (`Paid this month`, not `PAID THIS MONTH`).
 
 ## 4. Layout Rhythm & Component Architecture
-- **Strict 4px/8px Grid**: All margins, paddings, gaps, and heights sit on 4px increments (`4, 8, 12, 16, 20, 24, 32, 48, 64`). Eliminate arbitrary one-off offsets (`mt-[13px]`, `py-[11px]`).
-- **Nested Border Radius Rule**: Inner radius = outer radius minus padding (minimum `4px`). Controls `6–10px`, cards `10–14px`, outer panels `14–18px` (or intentional `0px` architectural sharpness). Not everything is a pill.
-- **Break Template Symmetry**: Vary visual rhythm across sections—asymmetric splits, dense data tables next to narrow summary lists, or compact stat strips above a single focal chart.
-- **Composable Headless Primitives**: Separate behavior/accessibility (focus trap, keyboard navigation, ARIA states) from presentation. Every interactive target must have visible `:focus-visible` rings and >= `44x44px` touch target on mobile.
+- **Strict 4px/8px Grid**: All margins, paddings, gaps, and heights sit on 4px increments (`4..64`). Eliminate arbitrary offsets (`mt-[13px]`, `py-[11px]`).
+- **Nested Radius**: Inner radius = outer radius minus padding (min `4px`). Controls `6–10px`, cards `10–14px`, panels `14–18px` (or `0px` sharp).
+- **Break Symmetry**: Vary rhythm—asymmetric splits, dense tables beside narrow summaries, or compact KPI strips above one focal chart.
+- **Accessible Primitives**: Separate focus/ARIA behavior from styling; visible `:focus-visible` rings and `>= 44x44px` mobile touch targets.
 
-See [references/design-tokens.md](./references/design-tokens.md) for concrete ramps and [references/anti-slop-audit.md](./references/anti-slop-audit.md) for the full visual redline rubric.
+See [references/design-tokens.md](./references/design-tokens.md) and [references/anti-slop-audit.md](./references/anti-slop-audit.md).
 
 ## 5. Anti-Patterns (Kesinlikle Yapma)
 - **NEVER** use purple-to-indigo/blue gradients (`from-purple-500 to-indigo-500`), gradient text on headlines, radial glow blobs, floating blurred orbs, or neon borders.

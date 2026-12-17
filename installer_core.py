@@ -266,6 +266,35 @@ class AntigravityAdapter:
 # ---------------------------------------------------------------------------
 
 
+def discover_profiles(repo_root: Path) -> Dict[str, Dict[str, Any]]:
+    pdir = repo_root / "profiles"
+    found: Dict[str, Dict[str, Any]] = {}
+    if not pdir.exists():
+        return found
+    for f in sorted(pdir.glob("*.json")):
+        try:
+            data = read_json_safe(f)
+            name = str(data.get("name") or f.stem)
+            found[name] = data
+        except Exception:
+            continue
+    return found
+
+
+def resolve_profile_disabled_skills(repo_root: Path, profile_name: str) -> List[str]:
+    profiles = discover_profiles(repo_root)
+    if profile_name not in profiles:
+        raise ValueError(
+            f"Unknown profile '{profile_name}'. Available: {', '.join(sorted(profiles.keys()))}"
+        )
+    all_skills = discover_repo_skills(repo_root)
+    prof_skills = profiles[profile_name].get("skills", ["*"])
+    if "*" in prof_skills:
+        return []
+    allowed = set(prof_skills)
+    return sorted(s for s in all_skills if s not in allowed)
+
+
 def discover_repo_skills(repo_root: Path) -> List[str]:
     skills_dir = repo_root / "skills"
     if not skills_dir.exists():
@@ -348,6 +377,7 @@ def install_or_reconfigure(
     home_dir: Optional[Path] = None,
     previous_state: Optional[Dict[str, Any]] = None,
     disabled_skills: Optional[List[str]] = None,
+    profile: Optional[str] = None,
 ) -> Dict[str, Any]:
     if mode not in ("register", "copy", "symlink"):
         raise ValueError(f"Unsupported mode: {mode}")
@@ -376,11 +406,15 @@ def install_or_reconfigure(
     python_exe = setup_python_env(repo_root, use_venv)
     repo_skills = discover_repo_skills(repo_root)
     repo_workflows = discover_repo_workflows(repo_root)
-    disabled_set = set(
-        disabled_skills
-        if disabled_skills is not None
-        else (previous_state.get("disabled_skills", []) if previous_state else [])
-    )
+    active_profile = profile or (previous_state.get("active_profile") if previous_state else None) or "all"
+    if disabled_skills is not None:
+        disabled_set = set(disabled_skills)
+    elif profile is not None:
+        disabled_set = set(resolve_profile_disabled_skills(repo_root, profile))
+    elif previous_state is not None:
+        disabled_set = set(previous_state.get("disabled_skills", []))
+    else:
+        disabled_set = set()
     active_skills = [s for s in repo_skills if s not in disabled_set]
     backups: List[str] = []
 
@@ -519,6 +553,7 @@ def install_or_reconfigure(
         "python_executable": python_exe,
         "brain_db_path": str(brain_db),
         "antigravity_paths": paths,
+        "active_profile": active_profile,
         "installed_skills": repo_skills,
         "disabled_skills": sorted(disabled_set),
         "installed_workflows": repo_workflows,
@@ -568,6 +603,7 @@ def update_installation(
     dry_run: bool = False,
     check_only: bool = False,
     git_pull: bool = False,
+    profile: Optional[str] = None,
 ) -> Dict[str, Any]:
     repo_root = repo_root.resolve()
     state = load_install_state(home_dir)
@@ -632,6 +668,7 @@ def update_installation(
         antigravity_paths=state.get("antigravity_paths"),
         home_dir=home_dir,
         previous_state=state,
+        profile=profile,
     )
     doctor = run_doctor(repo_root, home_dir=home_dir)
 

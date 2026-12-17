@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-17T12:55:00+00:00",
+  "updated_at": "2026-12-17T13:30:00+00:00",
   "packages": [
     {
       "id": "frontend-craft",
@@ -9,12 +9,22 @@
       "version": "1.0.0",
       "author": "AiSkillSet",
       "description": "Intentional UI engineering free of AI-slop templates. Enforces product-derived visual direction, semantic neutral + single-accent tokens, 4px/8px spacing, quiet chrome, OLED dark/light discipline, and WCAG AA accessibility.",
-      "tags": ["frontend", "ui", "design-system", "anti-slop", "tailwind", "accessibility"],
+      "tags": [
+        "frontend",
+        "ui",
+        "design-system",
+        "anti-slop",
+        "tailwind",
+        "accessibility"
+      ],
       "license": "MIT",
       "antigravity_compatible": true,
       "trust_tier": "official",
       "execution_type": "prompt_only",
-      "source": { "kind": "builtin", "path": "skills/frontend-craft" },
+      "source": {
+        "kind": "builtin",
+        "path": "skills/frontend-craft"
+      },
       "requirements": [],
       "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
     },
@@ -25,12 +35,21 @@
       "version": "1.0.0",
       "author": "AiSkillSet",
       "description": "Crisp, GPU-composited micro-interactions with explicit property transitions, strict duration budgets (<=260ms), and prefers-reduced-motion compliance.",
-      "tags": ["motion", "animation", "css", "ux", "frontend"],
+      "tags": [
+        "motion",
+        "animation",
+        "css",
+        "ux",
+        "frontend"
+      ],
       "license": "MIT",
       "antigravity_compatible": true,
       "trust_tier": "official",
       "execution_type": "prompt_only",
-      "source": { "kind": "builtin", "path": "skills/ui-motion-microinteractions" },
+      "source": {
+        "kind": "builtin",
+        "path": "skills/ui-motion-microinteractions"
+      },
       "requirements": [],
       "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
     },
@@ -41,12 +60,22 @@
       "version": "1.0.0",
       "author": "AiSkillSet",
       "description": "Eliminates robotic, cliché, and AI-sounding language from UI microcopy, headlines, empty states, error messages, and technical documentation.",
-      "tags": ["copy", "microcopy", "writing", "anti-slop", "turkish", "english"],
+      "tags": [
+        "copy",
+        "microcopy",
+        "writing",
+        "anti-slop",
+        "turkish",
+        "english"
+      ],
       "license": "MIT",
       "antigravity_compatible": true,
       "trust_tier": "official",
       "execution_type": "prompt_only",
-      "source": { "kind": "builtin", "path": "skills/humanizer-copy" },
+      "source": {
+        "kind": "builtin",
+        "path": "skills/humanizer-copy"
+      },
       "requirements": [],
       "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
     },
@@ -57,12 +86,22 @@
       "version": "1.0.0",
       "author": "AiSkillSet",
       "description": "Layered API architecture with typed DTO schemas, consistent error envelopes, object-level auth, caching strategies, and structured observability.",
-      "tags": ["backend", "api", "fastapi", "architecture", "auth", "caching"],
+      "tags": [
+        "backend",
+        "api",
+        "fastapi",
+        "architecture",
+        "auth",
+        "caching"
+      ],
       "license": "MIT",
       "antigravity_compatible": true,
       "trust_tier": "official",
       "execution_type": "prompt_only",
-      "source": { "kind": "builtin", "path": "skills/backend-architect" },
+      "source": {
+        "kind": "builtin",
+        "path": "skills/backend-architect"
+      },
       "requirements": [],
       "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
     },
@@ -73,12 +112,21 @@
       "version": "1.0.0",
       "author": "AiSkillSet",
       "description": "End-to-end type safety, synchronized Frontend-Backend contracts, environment variable hygiene, CORS/cookie alignment, and complete async UI states.",
-      "tags": ["fullstack", "contracts", "typescript", "cors", "integration"],
+      "tags": [
+        "fullstack",
+        "contracts",
+        "typescript",
+        "cors",
+        "integration"
+      ],
       "license": "MIT",
       "antigravity_compatible": true,
       "trust_tier": "official",
       "execution_type": "prompt_only",
-      "source": { "kind": "builtin", "path": "skills/fullstack-integrator" },
+      "source": {
+        "kind": "builtin",
+        "path": "skills/fullstack-integrator"
+      },
       "requirements": [],
       "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
     },
@@ -89,12 +137,22 @@
       "version": "1.0.0",
       "author": "AiSkillSet",
       "description": "Zero-downtime expand-and-contract schema migrations, lock-safe indexing, composite index design, and N+1 query elimination.",
-      "tags": ["database", "sql", "migrations", "postgres", "sqlite", "indexing"],
+      "tags": [
+        "database",
+        "sql",
+        "migrations",
+        "postgres",
+        "sqlite",
+        "indexing"
+      ],
       "license": "MIT",
       "antigravity_compatible": true,
       "trust_tier": "official",
       "execution_type": "prompt_only",
-      "source": { "kind": "builtin", "path": "skills/database-migrations" },
+      "source": {
+        "kind": "builtin",
+        "path": "skills/database-migrations"
+      },
       "requirements": [],
       "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
     },
@@ -105,12 +163,21 @@
       "version": "1.0.0",
       "author": "AiSkillSet",
       "description": "Semantic HTML5 hierarchy, JSON-LD structured data, OpenGraph/Twitter cards, canonical URLs, crawlability, and Core Web Vitals.",
-      "tags": ["seo", "html", "json-ld", "opengraph", "cwv"],
+      "tags": [
+        "seo",
+        "html",
+        "json-ld",
+        "opengraph",
+        "cwv"
+      ],
       "license": "MIT",
       "antigravity_compatible": true,
       "trust_tier": "official",
       "execution_type": "prompt_only",
-      "source": { "kind": "builtin", "path": "skills/seo-growth" },
+      "source": {
+        "kind": "builtin",
+        "path": "skills/seo-growth"
+      },
       "requirements": [],
       "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
     },
@@ -121,12 +188,21 @@
       "version": "1.0.0",
       "author": "AiSkillSet",
       "description": "Trust-boundary-driven defensive security reviews covering OWASP Top 10, BOLA/IDOR, SQLi/XSS/SSRF/Command injection, CORS/CSRF, and secret hygiene.",
-      "tags": ["security", "owasp", "audit", "auth", "appsec"],
+      "tags": [
+        "security",
+        "owasp",
+        "audit",
+        "auth",
+        "appsec"
+      ],
       "license": "MIT",
       "antigravity_compatible": true,
       "trust_tier": "official",
       "execution_type": "prompt_only",
-      "source": { "kind": "builtin", "path": "skills/security-auditor" },
+      "source": {
+        "kind": "builtin",
+        "path": "skills/security-auditor"
+      },
       "requirements": [],
       "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
     },
@@ -137,12 +213,21 @@
       "version": "1.0.0",
       "author": "AiSkillSet",
       "description": "Multi-stage Docker builds, non-root containers, CI/CD pipelines, Nginx/Caddy reverse proxies, and zero-downtime deployment practices.",
-      "tags": ["devops", "docker", "ci-cd", "linux", "nginx"],
+      "tags": [
+        "devops",
+        "docker",
+        "ci-cd",
+        "linux",
+        "nginx"
+      ],
       "license": "MIT",
       "antigravity_compatible": true,
       "trust_tier": "official",
       "execution_type": "prompt_only",
-      "source": { "kind": "builtin", "path": "skills/devops-infra" },
+      "source": {
+        "kind": "builtin",
+        "path": "skills/devops-infra"
+      },
       "requirements": [],
       "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
     },
@@ -153,12 +238,20 @@
       "version": "1.0.0",
       "author": "AiSkillSet",
       "description": "Four-phase hypothesis-driven debugging enforcing reproduction, boundary instrumentation, minimal surgical fixes, and red-green regression tests.",
-      "tags": ["debugging", "rca", "troubleshooting", "reliability"],
+      "tags": [
+        "debugging",
+        "rca",
+        "troubleshooting",
+        "reliability"
+      ],
       "license": "MIT",
       "antigravity_compatible": true,
       "trust_tier": "official",
       "execution_type": "prompt_only",
-      "source": { "kind": "builtin", "path": "skills/debugger-rootcause" },
+      "source": {
+        "kind": "builtin",
+        "path": "skills/debugger-rootcause"
+      },
       "requirements": [],
       "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
     },
@@ -169,12 +262,20 @@
       "version": "1.0.0",
       "author": "AiSkillSet",
       "description": "Pre-delivery two-stage quality gate verifying spec compliance, edge cases, static types, lint/build health, and fresh verification evidence.",
-      "tags": ["qa", "code-review", "verification", "quality"],
+      "tags": [
+        "qa",
+        "code-review",
+        "verification",
+        "quality"
+      ],
       "license": "MIT",
       "antigravity_compatible": true,
       "trust_tier": "official",
       "execution_type": "prompt_only",
-      "source": { "kind": "builtin", "path": "skills/qa-code-reviewer" },
+      "source": {
+        "kind": "builtin",
+        "path": "skills/qa-code-reviewer"
+      },
       "requirements": [],
       "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
     },
@@ -185,12 +286,21 @@
       "version": "1.0.0",
       "author": "AiSkillSet",
       "description": "Testing Trophy architecture with hermetic AAA unit, integration, contract, and Playwright E2E patterns free of sleep flakiness.",
-      "tags": ["testing", "pytest", "vitest", "playwright", "tdd"],
+      "tags": [
+        "testing",
+        "pytest",
+        "vitest",
+        "playwright",
+        "tdd"
+      ],
       "license": "MIT",
       "antigravity_compatible": true,
       "trust_tier": "official",
       "execution_type": "prompt_only",
-      "source": { "kind": "builtin", "path": "skills/testing-strategy" },
+      "source": {
+        "kind": "builtin",
+        "path": "skills/testing-strategy"
+      },
       "requirements": [],
       "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
     },
@@ -201,12 +311,21 @@
       "version": "1.0.0",
       "author": "AiSkillSet",
       "description": "Measure-first performance engineering across bundle sizes, React re-renders, database query latency, caching, and memory leak prevention.",
-      "tags": ["performance", "profiling", "bundle", "n+1", "caching"],
+      "tags": [
+        "performance",
+        "profiling",
+        "bundle",
+        "n+1",
+        "caching"
+      ],
       "license": "MIT",
       "antigravity_compatible": true,
       "trust_tier": "official",
       "execution_type": "prompt_only",
-      "source": { "kind": "builtin", "path": "skills/performance-optimizer" },
+      "source": {
+        "kind": "builtin",
+        "path": "skills/performance-optimizer"
+      },
       "requirements": [],
       "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
     },
@@ -217,12 +336,20 @@
       "version": "1.0.0",
       "author": "AiSkillSet",
       "description": "Contract-first OpenAPI 3.1 specifications with deterministic operationIds, complete error catalogs, auth schemes, and realistic examples.",
-      "tags": ["openapi", "swagger", "api-docs", "sdk"],
+      "tags": [
+        "openapi",
+        "swagger",
+        "api-docs",
+        "sdk"
+      ],
       "license": "MIT",
       "antigravity_compatible": true,
       "trust_tier": "official",
       "execution_type": "prompt_only",
-      "source": { "kind": "builtin", "path": "skills/api-docs-openapi" },
+      "source": {
+        "kind": "builtin",
+        "path": "skills/api-docs-openapi"
+      },
       "requirements": [],
       "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
     },
@@ -233,12 +360,20 @@
       "version": "1.0.0",
       "author": "AiSkillSet",
       "description": "Incremental behavior-preserving refactoring backed by characterization tests, complexity reduction, and dead-code removal.",
-      "tags": ["refactoring", "clean-code", "tech-debt", "maintainability"],
+      "tags": [
+        "refactoring",
+        "clean-code",
+        "tech-debt",
+        "maintainability"
+      ],
       "license": "MIT",
       "antigravity_compatible": true,
       "trust_tier": "official",
       "execution_type": "prompt_only",
-      "source": { "kind": "builtin", "path": "skills/refactoring-clean-code" },
+      "source": {
+        "kind": "builtin",
+        "path": "skills/refactoring-clean-code"
+      },
       "requirements": [],
       "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
     },
@@ -249,12 +384,20 @@
       "version": "1.0.0",
       "author": "AiSkillSet",
       "description": "Curates, sanitizes, links, and recalls reusable components, design systems, architectural decisions, and bugfixes across projects via agent-brain.",
-      "tags": ["memory", "knowledge-graph", "cross-project", "brain"],
+      "tags": [
+        "memory",
+        "knowledge-graph",
+        "cross-project",
+        "brain"
+      ],
       "license": "MIT",
       "antigravity_compatible": true,
       "trust_tier": "official",
       "execution_type": "prompt_only",
-      "source": { "kind": "builtin", "path": "skills/memory-curator" },
+      "source": {
+        "kind": "builtin",
+        "path": "skills/memory-curator"
+      },
       "requirements": [],
       "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
     },
@@ -265,13 +408,23 @@
       "version": "1.0.0",
       "author": "AiSkillSet",
       "description": "Token-frugal directory tree, tech stack, dependency, and entrypoint analyzer for any local software repository.",
-      "tags": ["cli", "scanner", "python", "context"],
+      "tags": [
+        "cli",
+        "scanner",
+        "python",
+        "context"
+      ],
       "license": "MIT",
       "antigravity_compatible": true,
       "trust_tier": "official",
       "execution_type": "python_cli",
-      "source": { "kind": "builtin", "path": "tools/project_scanner.py" },
-      "requirements": ["python>=3.10"],
+      "source": {
+        "kind": "builtin",
+        "path": "tools/project_scanner.py"
+      },
+      "requirements": [
+        "python>=3.10"
+      ],
       "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
     },
     {
@@ -281,13 +434,23 @@
       "version": "1.0.0",
       "author": "AiSkillSet",
       "description": "Sanitizes source files by redacting secrets, extracts exported symbols, and generates clean payloads ready for agent-brain.",
-      "tags": ["cli", "extractor", "memory", "security"],
+      "tags": [
+        "cli",
+        "extractor",
+        "memory",
+        "security"
+      ],
       "license": "MIT",
       "antigravity_compatible": true,
       "trust_tier": "official",
       "execution_type": "python_cli",
-      "source": { "kind": "builtin", "path": "tools/pattern_extractor.py" },
-      "requirements": ["python>=3.10"],
+      "source": {
+        "kind": "builtin",
+        "path": "tools/pattern_extractor.py"
+      },
+      "requirements": [
+        "python>=3.10"
+      ],
       "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
     },
     {
@@ -297,13 +460,25 @@
       "version": "1.0.0",
       "author": "AiSkillSet",
       "description": "Static analyzer scanning HTML/JSX/TSX/Vue/Svelte/CSS for purple AI-slop gradients, glow blobs, hype copy, missing alt/meta tags, and transition-all.",
-      "tags": ["cli", "frontend", "audit", "a11y", "seo", "anti-slop"],
+      "tags": [
+        "cli",
+        "frontend",
+        "audit",
+        "a11y",
+        "seo",
+        "anti-slop"
+      ],
       "license": "MIT",
       "antigravity_compatible": true,
       "trust_tier": "official",
       "execution_type": "python_cli",
-      "source": { "kind": "builtin", "path": "tools/frontend_auditor.py" },
-      "requirements": ["python>=3.10"],
+      "source": {
+        "kind": "builtin",
+        "path": "tools/frontend_auditor.py"
+      },
+      "requirements": [
+        "python>=3.10"
+      ],
       "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
     },
     {
@@ -313,13 +488,23 @@
       "version": "1.0.0",
       "author": "AiSkillSet",
       "description": "Auto-routes skills and recalls matching agent-brain memories into a token-budgeted context package for isolated specialist subagents.",
-      "tags": ["cli", "context", "orchestrator", "subagent"],
+      "tags": [
+        "cli",
+        "context",
+        "orchestrator",
+        "subagent"
+      ],
       "license": "MIT",
       "antigravity_compatible": true,
       "trust_tier": "official",
       "execution_type": "python_cli",
-      "source": { "kind": "builtin", "path": "tools/context_packer.py" },
-      "requirements": ["python>=3.10"],
+      "source": {
+        "kind": "builtin",
+        "path": "tools/context_packer.py"
+      },
+      "requirements": [
+        "python>=3.10"
+      ],
       "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
     },
     {
@@ -329,7 +514,13 @@
       "version": "1.0.0",
       "author": "AiSkillSet",
       "description": "Zero-dependency local SQLite + FTS5 (BM25) + Knowledge Graph MCP stdio server with Turkish/English search normalization and cross-project recall.",
-      "tags": ["mcp", "memory", "sqlite", "fts5", "knowledge-graph"],
+      "tags": [
+        "mcp",
+        "memory",
+        "sqlite",
+        "fts5",
+        "knowledge-graph"
+      ],
       "license": "MIT",
       "antigravity_compatible": true,
       "trust_tier": "official",
@@ -338,9 +529,13 @@
         "kind": "builtin",
         "path": "memory/mcp_server.py",
         "mcp_command": "python",
-        "mcp_args": ["memory/mcp_server.py"]
+        "mcp_args": [
+          "memory/mcp_server.py"
+        ]
       },
-      "requirements": ["python>=3.10"],
+      "requirements": [
+        "python>=3.10"
+      ],
       "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
     },
     {
@@ -350,12 +545,20 @@
       "version": "1.0.0",
       "author": "AiSkillSet",
       "description": "End-to-end greenfield pipeline: workspace scan -> brain recall -> architecture & API contract freeze -> backend/frontend/SEO -> security & QA gate.",
-      "tags": ["workflow", "greenfield", "fullstack", "orchestrator"],
+      "tags": [
+        "workflow",
+        "greenfield",
+        "fullstack",
+        "orchestrator"
+      ],
       "license": "MIT",
       "antigravity_compatible": true,
       "trust_tier": "official",
       "execution_type": "prompt_only",
-      "source": { "kind": "builtin", "path": "workflows/build-project.md" },
+      "source": {
+        "kind": "builtin",
+        "path": "workflows/build-project.md"
+      },
       "requirements": [],
       "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
     },
@@ -366,12 +569,19 @@
       "version": "1.0.0",
       "author": "AiSkillSet",
       "description": "Sanitizes, categorizes, links, and saves a reusable pattern, design system, or bugfix from the current project into agent-brain.",
-      "tags": ["workflow", "memory", "curation"],
+      "tags": [
+        "workflow",
+        "memory",
+        "curation"
+      ],
       "license": "MIT",
       "antigravity_compatible": true,
       "trust_tier": "official",
       "execution_type": "prompt_only",
-      "source": { "kind": "builtin", "path": "workflows/save-to-brain.md" },
+      "source": {
+        "kind": "builtin",
+        "path": "workflows/save-to-brain.md"
+      },
       "requirements": [],
       "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
     },
@@ -382,12 +592,19 @@
       "version": "1.0.0",
       "author": "AiSkillSet",
       "description": "Recalls a component, token system, or backend module from an earlier project in agent-brain and adapts it cleanly to the current stack.",
-      "tags": ["workflow", "memory", "reuse"],
+      "tags": [
+        "workflow",
+        "memory",
+        "reuse"
+      ],
       "license": "MIT",
       "antigravity_compatible": true,
       "trust_tier": "official",
       "execution_type": "prompt_only",
-      "source": { "kind": "builtin", "path": "workflows/reuse-from-brain.md" },
+      "source": {
+        "kind": "builtin",
+        "path": "workflows/reuse-from-brain.md"
+      },
       "requirements": [],
       "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
     },
@@ -398,12 +615,20 @@
       "version": "1.0.0",
       "author": "AiSkillSet",
       "description": "Runs frontend_auditor.py + ordered 5-pass visual redline cleanup to strip AI-slop and establish calm, crisp visual craft.",
-      "tags": ["workflow", "frontend", "polish", "anti-slop"],
+      "tags": [
+        "workflow",
+        "frontend",
+        "polish",
+        "anti-slop"
+      ],
       "license": "MIT",
       "antigravity_compatible": true,
       "trust_tier": "official",
       "execution_type": "prompt_only",
-      "source": { "kind": "builtin", "path": "workflows/polish-frontend.md" },
+      "source": {
+        "kind": "builtin",
+        "path": "workflows/polish-frontend.md"
+      },
       "requirements": [],
       "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
     },
@@ -414,12 +639,20 @@
       "version": "1.0.0",
       "author": "AiSkillSet",
       "description": "Multi-lens pre-release audit spanning OWASP security, correctness, performance budgets, accessibility, and fresh test evidence.",
-      "tags": ["workflow", "review", "security", "qa"],
+      "tags": [
+        "workflow",
+        "review",
+        "security",
+        "qa"
+      ],
       "license": "MIT",
       "antigravity_compatible": true,
       "trust_tier": "official",
       "execution_type": "prompt_only",
-      "source": { "kind": "builtin", "path": "workflows/deep-review.md" },
+      "source": {
+        "kind": "builtin",
+        "path": "workflows/deep-review.md"
+      },
       "requirements": [],
       "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
     },
@@ -430,7 +663,12 @@
       "version": "1.0.0",
       "author": "Damir Sokolovsky (@heydamir)",
       "description": "Nine-pass designer redline workflow that transforms generic AI-generated interfaces into product-specific screens with quiet chrome and intentional focal moments.",
-      "tags": ["frontend", "anti-slop", "design", "community"],
+      "tags": [
+        "frontend",
+        "anti-slop",
+        "design",
+        "community"
+      ],
       "license": "CC-BY-4.0",
       "antigravity_compatible": true,
       "trust_tier": "verified_community",
@@ -452,7 +690,13 @@
       "version": "5.0.0",
       "author": "Siqi Chen (@blader)",
       "description": "Rewrites AI-sounding prose so it reads naturally while preserving factual claims, quotes, numbers, and the author's voice.",
-      "tags": ["writing", "copy", "prose", "humanizer", "community"],
+      "tags": [
+        "writing",
+        "copy",
+        "prose",
+        "humanizer",
+        "community"
+      ],
       "license": "MIT",
       "antigravity_compatible": true,
       "trust_tier": "verified_community",
@@ -474,7 +718,12 @@
       "version": "1.0.0",
       "author": "Jesse Vincent (@obra)",
       "description": "Battle-tested four-phase root-cause debugging methodology from obra/superpowers preventing speculative symptom patches.",
-      "tags": ["debugging", "superpowers", "rca", "community"],
+      "tags": [
+        "debugging",
+        "superpowers",
+        "rca",
+        "community"
+      ],
       "license": "MIT",
       "antigravity_compatible": true,
       "trust_tier": "verified_community",
@@ -496,7 +745,12 @@
       "version": "1.0.0",
       "author": "Jesse Vincent (@obra)",
       "description": "Strict iron-law verification skill requiring fresh command execution evidence before claiming tests, builds, or fixes pass.",
-      "tags": ["verification", "qa", "superpowers", "community"],
+      "tags": [
+        "verification",
+        "qa",
+        "superpowers",
+        "community"
+      ],
       "license": "MIT",
       "antigravity_compatible": true,
       "trust_tier": "verified_community",
@@ -518,7 +772,13 @@
       "version": "1.0.0",
       "author": "Cloudflare",
       "description": "Defensive, source-first vulnerability research and diff-review security audit workflow with strict trust-boundary evidence gates.",
-      "tags": ["security", "audit", "cloudflare", "appsec", "community"],
+      "tags": [
+        "security",
+        "audit",
+        "cloudflare",
+        "appsec",
+        "community"
+      ],
       "license": "MIT",
       "antigravity_compatible": true,
       "trust_tier": "verified_community",
@@ -540,7 +800,12 @@
       "version": "1.0.0",
       "author": "Miqdad Badjuber",
       "description": "Eliminates redundant, narrating, and AI-filler code comments while preserving meaningful architectural rationale.",
-      "tags": ["clean-code", "anti-slop", "comments", "community"],
+      "tags": [
+        "clean-code",
+        "anti-slop",
+        "comments",
+        "community"
+      ],
       "license": "MIT",
       "antigravity_compatible": true,
       "trust_tier": "verified_community",
@@ -562,7 +827,13 @@
       "version": "latest",
       "author": "Microsoft",
       "description": "Official Microsoft Playwright MCP server enabling structured browser automation, accessibility snapshots, and E2E verification.",
-      "tags": ["mcp", "playwright", "browser", "testing", "community"],
+      "tags": [
+        "mcp",
+        "playwright",
+        "browser",
+        "testing",
+        "community"
+      ],
       "license": "Apache-2.0",
       "antigravity_compatible": true,
       "trust_tier": "verified_community",
@@ -572,9 +843,14 @@
         "repo": "microsoft/playwright-mcp",
         "branch": "main",
         "mcp_command": "npx",
-        "mcp_args": ["-y", "@playwright/mcp@latest"]
+        "mcp_args": [
+          "-y",
+          "@playwright/mcp@latest"
+        ]
       },
-      "requirements": ["node>=18"],
+      "requirements": [
+        "node>=18"
+      ],
       "homepage": "https://github.com/microsoft/playwright-mcp"
     },
     {
@@ -584,7 +860,13 @@
       "version": "latest",
       "author": "Chrome DevTools Team",
       "description": "Official Chrome DevTools MCP server for live DOM inspection, console diagnostics, network traces, and Core Web Vitals profiling.",
-      "tags": ["mcp", "chrome", "devtools", "performance", "community"],
+      "tags": [
+        "mcp",
+        "chrome",
+        "devtools",
+        "performance",
+        "community"
+      ],
       "license": "BSD-3-Clause",
       "antigravity_compatible": true,
       "trust_tier": "verified_community",
@@ -594,9 +876,14 @@
         "repo": "ChromeDevTools/chrome-devtools-mcp",
         "branch": "main",
         "mcp_command": "npx",
-        "mcp_args": ["-y", "chrome-devtools-mcp@latest"]
+        "mcp_args": [
+          "-y",
+          "chrome-devtools-mcp@latest"
+        ]
       },
-      "requirements": ["node>=18"],
+      "requirements": [
+        "node>=18"
+      ],
       "homepage": "https://github.com/ChromeDevTools/chrome-devtools-mcp"
     },
     {
@@ -606,7 +893,13 @@
       "version": "latest",
       "author": "GLips",
       "description": "Streams structured Figma layout, typography, and token metadata directly to coding agents for faithful design-to-code handoff.",
-      "tags": ["mcp", "figma", "design", "frontend", "community"],
+      "tags": [
+        "mcp",
+        "figma",
+        "design",
+        "frontend",
+        "community"
+      ],
       "license": "MIT",
       "antigravity_compatible": true,
       "trust_tier": "verified_community",
@@ -616,10 +909,993 @@
         "repo": "GLips/Figma-Context-MCP",
         "branch": "main",
         "mcp_command": "npx",
-        "mcp_args": ["-y", "figma-developer-mcp", "--stdio"]
+        "mcp_args": [
+          "-y",
+          "figma-developer-mcp",
+          "--stdio"
+        ]
       },
-      "requirements": ["node>=18", "FIGMA_API_KEY"],
+      "requirements": [
+        "node>=18",
+        "FIGMA_API_KEY"
+      ],
       "homepage": "https://github.com/GLips/Figma-Context-MCP"
+    },
+    {
+      "id": "accessibility-a11y",
+      "name": "Accessibility A11Y",
+      "type": "skill",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Guarantee WCAG 2.2 AA/AAA accessibility with semantic HTML landmarks, full keyboard navigation and focus trapping, accurate ARIA roles/states, contrast ratios, reduced-motion respect, and screen-reader verification.",
+      "tags": [
+        "accessibility",
+        "skill",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "prompt_only",
+      "source": {
+        "kind": "builtin",
+        "path": "skills/accessibility-a11y"
+      },
+      "requirements": [],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "ai-ml-engineering",
+      "name": "Ai Ml Engineering",
+      "type": "skill",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Engineer reproducible PyTorch training and inference pipelines with explicit VRAM/quantization budgeting, LoRA/QLoRA fine-tuning hygiene, deterministic seeding, audio/vision/NLP batching, and rigorous offline evaluation metrics.",
+      "tags": [
+        "ai",
+        "skill",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "prompt_only",
+      "source": {
+        "kind": "builtin",
+        "path": "skills/ai-ml-engineering"
+      },
+      "requirements": [],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "cloud-linux-networking",
+      "name": "Cloud Linux Networking",
+      "type": "skill",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Harden Linux servers, author least-privilege systemd units, configure Nginx/Caddy reverse proxies with TLS/HTTP2, manage DNS/firewalls (nftables/ufw), apply Docker/KVM/Firecracker isolation, and debug network/TCP issues.",
+      "tags": [
+        "cloud",
+        "skill",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "prompt_only",
+      "source": {
+        "kind": "builtin",
+        "path": "skills/cloud-linux-networking"
+      },
+      "requirements": [],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "cpp-modern-systems",
+      "name": "Cpp Modern Systems",
+      "type": "skill",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Write modern, memory-safe C++20/23 systems using RAII, smart pointers, move semantics, target-based CMake, sanitizer verification (ASan/UBSan/TSan), data-oriented design, and cache-friendly layouts.",
+      "tags": [
+        "cpp",
+        "skill",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "prompt_only",
+      "source": {
+        "kind": "builtin",
+        "path": "skills/cpp-modern-systems"
+      },
+      "requirements": [],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "csharp-dotnet-craft",
+      "name": "Csharp Dotnet Craft",
+      "type": "skill",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Architect modern C# 12/13 and .NET 8/9 applications with deadlock-free async/await, correct DI lifetimes, N+1-free EF Core queries, Span<T> low-allocation patterns, and clean ASP.NET Core / MAUI desktop boundaries.",
+      "tags": [
+        "csharp",
+        "skill",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "prompt_only",
+      "source": {
+        "kind": "builtin",
+        "path": "skills/csharp-dotnet-craft"
+      },
+      "requirements": [],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "data-engineering-etl",
+      "name": "Data Engineering Etl",
+      "type": "skill",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Design idempotent, auditable ETL/ELT data pipelines with explicit schema evolution, batch vs streaming trade-offs, Parquet/Apache Arrow storage, partitioning, and automated data-quality validation gates.",
+      "tags": [
+        "data",
+        "skill",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "prompt_only",
+      "source": {
+        "kind": "builtin",
+        "path": "skills/data-engineering-etl"
+      },
+      "requirements": [],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "desktop-app-craft",
+      "name": "Desktop App Craft",
+      "type": "skill",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Build secure, native-feeling desktop apps with Tauri v2, Qt/PySide6, or Electron/WebView2. Enforces hardened IPC capability boundaries, window and system-tray lifecycles, code signing, and verified auto-update pipelines.",
+      "tags": [
+        "desktop",
+        "skill",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "prompt_only",
+      "source": {
+        "kind": "builtin",
+        "path": "skills/desktop-app-craft"
+      },
+      "requirements": [],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "embedded-iot-basics",
+      "name": "Embedded Iot Basics",
+      "type": "skill",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Develop reliable memory-constrained embedded and IoT firmware in C/C++/Rust (no_std) with zero dynamic heap allocation in hot paths, ISR safety, deterministic UART/SPI/I2C/MQTT protocols, watchdog timers, and signed OTA updates.",
+      "tags": [
+        "embedded",
+        "skill",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "prompt_only",
+      "source": {
+        "kind": "builtin",
+        "path": "skills/embedded-iot-basics"
+      },
+      "requirements": [],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "game-dev-graphics",
+      "name": "Game Dev Graphics",
+      "type": "skill",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Engineer deterministic real-time games and graphics pipelines using fixed timestep loops, cache-friendly ECS layouts, Vulkan/DirectX 12/WebGPU shader discipline, frame pacing, asset streaming, and CPU/GPU profiling.",
+      "tags": [
+        "game",
+        "skill",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "prompt_only",
+      "source": {
+        "kind": "builtin",
+        "path": "skills/game-dev-graphics"
+      },
+      "requirements": [],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "git-release-engineering",
+      "name": "Git Release Engineering",
+      "type": "skill",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Manage clean Git history, Conventional Commits, SemVer versioning, automated changelogs, multi-OS CI/CD release matrices, artifact checksum/signature verification, and safe rollback plans.",
+      "tags": [
+        "git",
+        "skill",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "prompt_only",
+      "source": {
+        "kind": "builtin",
+        "path": "skills/git-release-engineering"
+      },
+      "requirements": [],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "go-concurrency-craft",
+      "name": "Go Concurrency Craft",
+      "type": "skill",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Build idiomatic, race-free Go services with strict context.Context propagation, goroutine lifecycle management, channel/mutex discipline, wrapped errors (%w), small consumer-side interfaces, and -race verification.",
+      "tags": [
+        "go",
+        "skill",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "prompt_only",
+      "source": {
+        "kind": "builtin",
+        "path": "skills/go-concurrency-craft"
+      },
+      "requirements": [],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "i18n-localization",
+      "name": "I18N Localization",
+      "type": "skill",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Build clean multi-language software (TR/EN/global) handling Unicode, Turkish casing/collation traps (I/ı/İ/i), ICU pluralization, timezones, currency formatting, RTL layout directionality, and strict translation-key hygiene.",
+      "tags": [
+        "i18n",
+        "skill",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "prompt_only",
+      "source": {
+        "kind": "builtin",
+        "path": "skills/i18n-localization"
+      },
+      "requirements": [],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "llm-rag-agent-builder",
+      "name": "Llm Rag Agent Builder",
+      "type": "skill",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Build reliable LLM applications, structured-output pipelines, tool-calling agents, and hybrid RAG systems with prompt-injection defenses, deterministic eval harnesses, citation grounding, and model/cost routing.",
+      "tags": [
+        "llm",
+        "skill",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "prompt_only",
+      "source": {
+        "kind": "builtin",
+        "path": "skills/llm-rag-agent-builder"
+      },
+      "requirements": [],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "mobile-crossplatform",
+      "name": "Mobile Crossplatform",
+      "type": "skill",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Architect React Native/Expo and Flutter mobile apps with secure token storage, least-privilege permissions, offline-first sync queues, smooth 60/120 FPS rendering, safe navigation, and battery/network budgets.",
+      "tags": [
+        "mobile",
+        "skill",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "prompt_only",
+      "source": {
+        "kind": "builtin",
+        "path": "skills/mobile-crossplatform"
+      },
+      "requirements": [],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "observability-sre",
+      "name": "Observability Sre",
+      "type": "skill",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Instrument production services with structured JSON logging, OpenTelemetry trace correlation, RED/USE metrics and SLOs, liveness/readiness probes, graceful shutdown draining, and actionable incident runbooks.",
+      "tags": [
+        "observability",
+        "skill",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "prompt_only",
+      "source": {
+        "kind": "builtin",
+        "path": "skills/observability-sre"
+      },
+      "requirements": [],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "php-modern-backend",
+      "name": "Php Modern Backend",
+      "type": "skill",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Engineer secure, strict PHP 8.2+ backends (framework or framework-less) using declare(strict_types=1), PDO prepared statements, session/CSRF hardening, Composer PSR-4 or zero-Composer clean layouts, and safe media/image handling.",
+      "tags": [
+        "php",
+        "skill",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "prompt_only",
+      "source": {
+        "kind": "builtin",
+        "path": "skills/php-modern-backend"
+      },
+      "requirements": [],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "python-systems-craft",
+      "name": "Python Systems Craft",
+      "type": "skill",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Write production-grade Python 3.10+ systems with strict static typing (mypy/pyright), clean asyncio concurrency, modern pyproject.toml/uv packaging, FastAPI/Django layering, and GIL/memory bottleneck profiling.",
+      "tags": [
+        "python",
+        "skill",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "prompt_only",
+      "source": {
+        "kind": "builtin",
+        "path": "skills/python-systems-craft"
+      },
+      "requirements": [],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "rust-systems-craft",
+      "name": "Rust Systems Craft",
+      "type": "skill",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Design memory-safe, zero-cost Rust systems with clean ownership/lifetime boundaries, documented unsafe invariants, non-blocking Tokio async patterns, thiserror/anyhow error hierarchies, and Cargo workspace/clippy discipline.",
+      "tags": [
+        "rust",
+        "skill",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "prompt_only",
+      "source": {
+        "kind": "builtin",
+        "path": "skills/rust-systems-craft"
+      },
+      "requirements": [],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "software-architecture-adr",
+      "name": "Software Architecture Adr",
+      "type": "skill",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Guide high-leverage architectural decisions including modular monolith vs microservices, bounded context boundaries, event-driven flows, Mermaid/C4 diagrams, and concise Architecture Decision Records (ADRs).",
+      "tags": [
+        "software",
+        "skill",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "prompt_only",
+      "source": {
+        "kind": "builtin",
+        "path": "skills/software-architecture-adr"
+      },
+      "requirements": [],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "sql-database-architect",
+      "name": "Sql Database Architect",
+      "type": "skill",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Architect relational and NoSQL data layers across PostgreSQL/PostGIS, SQLite/FTS5, MySQL, Redis, and MongoDB using EXPLAIN ANALYZE, composite & partial indexing, transaction isolation, and lock-contention control.",
+      "tags": [
+        "sql",
+        "skill",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "prompt_only",
+      "source": {
+        "kind": "builtin",
+        "path": "skills/sql-database-architect"
+      },
+      "requirements": [],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "tech-writing-docs",
+      "name": "Tech Writing Docs",
+      "type": "skill",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Author clear, factual, reader-first technical documentation including open source READMEs, quick-start guides, architecture overviews, API references, and changelogs without marketing hype or stale examples.",
+      "tags": [
+        "tech",
+        "skill",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "prompt_only",
+      "source": {
+        "kind": "builtin",
+        "path": "skills/tech-writing-docs"
+      },
+      "requirements": [],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "typescript-node-craft",
+      "name": "Typescript Node Craft",
+      "type": "skill",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Engineer strict TypeScript and Node.js/Bun services with sound compiler flags (noUncheckedIndexedAccess, exactOptionalPropertyTypes), discriminated unions, ESM/CJS hygiene, runtime schema validation (Zod), and resilient error handling.",
+      "tags": [
+        "typescript",
+        "skill",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "prompt_only",
+      "source": {
+        "kind": "builtin",
+        "path": "skills/typescript-node-craft"
+      },
+      "requirements": [],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "audit-runner",
+      "name": "Audit Runner",
+      "type": "tool",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Unified multi-language static audit orchestrator with JSON, Markdown, and SARIF 2.1.0 output.",
+      "tags": [
+        "cli",
+        "auditor",
+        "python",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "python_cli",
+      "source": {
+        "kind": "builtin",
+        "path": "tools/audit_runner.py"
+      },
+      "requirements": [
+        "python>=3.10"
+      ],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "secret-scanner",
+      "name": "Secret Scanner",
+      "type": "tool",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Static credential, API key, private key, JWT, DB DSN, and high-entropy secret scanner (redacted).",
+      "tags": [
+        "cli",
+        "auditor",
+        "python",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "python_cli",
+      "source": {
+        "kind": "builtin",
+        "path": "tools/secret_scanner.py"
+      },
+      "requirements": [
+        "python>=3.10"
+      ],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "security-code-auditor",
+      "name": "Security Code Auditor",
+      "type": "tool",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Multi-language SAST auditor across Python, JS/TS, PHP, Go, Rust, C/C++, and C#.",
+      "tags": [
+        "cli",
+        "auditor",
+        "python",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "python_cli",
+      "source": {
+        "kind": "builtin",
+        "path": "tools/security_code_auditor.py"
+      },
+      "requirements": [
+        "python>=3.10"
+      ],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "dependency-auditor",
+      "name": "Dependency Auditor",
+      "type": "tool",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Offline-first dependency auditor for Python, npm, Cargo, Go, Composer, NuGet, and CMake.",
+      "tags": [
+        "cli",
+        "auditor",
+        "python",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "python_cli",
+      "source": {
+        "kind": "builtin",
+        "path": "tools/dependency_auditor.py"
+      },
+      "requirements": [
+        "python>=3.10"
+      ],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "code-quality-auditor",
+      "name": "Code Quality Auditor",
+      "type": "tool",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Multi-language complexity, oversized function, nesting, empty catch, and duplication auditor.",
+      "tags": [
+        "cli",
+        "auditor",
+        "python",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "python_cli",
+      "source": {
+        "kind": "builtin",
+        "path": "tools/code_quality_auditor.py"
+      },
+      "requirements": [
+        "python>=3.10"
+      ],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "sql-schema-auditor",
+      "name": "Sql Schema Auditor",
+      "type": "tool",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "SQL and migration auditor checking unprotected DROP/TRUNCATE, missing WHERE, SELECT *, and FK indexes.",
+      "tags": [
+        "cli",
+        "auditor",
+        "python",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "python_cli",
+      "source": {
+        "kind": "builtin",
+        "path": "tools/sql_schema_auditor.py"
+      },
+      "requirements": [
+        "python>=3.10"
+      ],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "api-contract-auditor",
+      "name": "Api Contract Auditor",
+      "type": "tool",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "OpenAPI/Swagger contract auditor for response schemas, error catalogs, auth schemes, and REST naming.",
+      "tags": [
+        "cli",
+        "auditor",
+        "python",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "python_cli",
+      "source": {
+        "kind": "builtin",
+        "path": "tools/api_contract_auditor.py"
+      },
+      "requirements": [
+        "python>=3.10"
+      ],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "architecture-dep-auditor",
+      "name": "Architecture Dep Auditor",
+      "type": "tool",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Module import graph analyzer detecting circular dependencies, god modules, and layer violations.",
+      "tags": [
+        "cli",
+        "auditor",
+        "python",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "python_cli",
+      "source": {
+        "kind": "builtin",
+        "path": "tools/architecture_dep_auditor.py"
+      },
+      "requirements": [
+        "python>=3.10"
+      ],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "seo-a11y-auditor",
+      "name": "Seo A11Y Auditor",
+      "type": "tool",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Technical SEO and WCAG 2.2 accessibility static auditor for HTML, JSX/TSX, Vue, and Svelte.",
+      "tags": [
+        "cli",
+        "auditor",
+        "python",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "python_cli",
+      "source": {
+        "kind": "builtin",
+        "path": "tools/seo_a11y_auditor.py"
+      },
+      "requirements": [
+        "python>=3.10"
+      ],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "docker-infra-auditor",
+      "name": "Docker Infra Auditor",
+      "type": "tool",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Infrastructure auditor for Dockerfile, Docker Compose, GitHub Actions, and Nginx hardening.",
+      "tags": [
+        "cli",
+        "auditor",
+        "python",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "python_cli",
+      "source": {
+        "kind": "builtin",
+        "path": "tools/docker_infra_auditor.py"
+      },
+      "requirements": [
+        "python>=3.10"
+      ],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "license-compliance-auditor",
+      "name": "License Compliance Auditor",
+      "type": "tool",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "License policy auditor checking LICENSE files and dependency manifests against permissive allowlists.",
+      "tags": [
+        "cli",
+        "auditor",
+        "python",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "python_cli",
+      "source": {
+        "kind": "builtin",
+        "path": "tools/license_compliance_auditor.py"
+      },
+      "requirements": [
+        "python>=3.10"
+      ],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "skill-token-auditor",
+      "name": "Skill Token Auditor",
+      "type": "tool",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Self-guardian auditor verifying SKILL.md frontmatter, token budgets, relative links, and routing.",
+      "tags": [
+        "cli",
+        "auditor",
+        "python",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "python_cli",
+      "source": {
+        "kind": "builtin",
+        "path": "tools/skill_token_auditor.py"
+      },
+      "requirements": [
+        "python>=3.10"
+      ],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "stack-recommender",
+      "name": "Stack Recommender",
+      "type": "tool",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Analyzes any repository to recommend the optimal profile, skills, auditors, and brain memories.",
+      "tags": [
+        "cli",
+        "auditor",
+        "python",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "python_cli",
+      "source": {
+        "kind": "builtin",
+        "path": "tools/stack_recommender.py"
+      },
+      "requirements": [
+        "python>=3.10"
+      ],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "create-skill-and-tool",
+      "name": "/create-skill-and-tool Workflow",
+      "type": "workflow",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Author a new progressive-disclosure skill or Python stdlib tool, validate it with skill_token_auditor and security_scanner, and prepare its registry/catalog.json entry.",
+      "tags": [
+        "workflow",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "prompt_only",
+      "source": {
+        "kind": "builtin",
+        "path": "workflows/create-skill-and-tool.md"
+      },
+      "requirements": [],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "debug-incident",
+      "name": "/debug-incident Workflow",
+      "type": "workflow",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Systematic incident debugging workflow: inspect logs/stack trace -> check brain bugfixes -> prove root cause -> add red-green regression test -> save bugfix to agent-brain.",
+      "tags": [
+        "workflow",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "prompt_only",
+      "source": {
+        "kind": "builtin",
+        "path": "workflows/debug-incident.md"
+      },
+      "requirements": [],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "full-audit",
+      "name": "/full-audit Workflow",
+      "type": "workflow",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Run multi-language static security, secret, quality, dependency, SQL, API, infra, a11y, and architecture auditors via audit_runner.py and produce a prioritized remediation plan.",
+      "tags": [
+        "workflow",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "prompt_only",
+      "source": {
+        "kind": "builtin",
+        "path": "workflows/full-audit.md"
+      },
+      "requirements": [],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "init-project-brain",
+      "name": "/init-project-brain Workflow",
+      "type": "workflow",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Scan a repository, recommend the optimal skill profile and auditors, recall relevant past patterns from agent-brain, and initialize a baseline architecture memory entry.",
+      "tags": [
+        "workflow",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "prompt_only",
+      "source": {
+        "kind": "builtin",
+        "path": "workflows/init-project-brain.md"
+      },
+      "requirements": [],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "migrate-refactor",
+      "name": "/migrate-refactor Workflow",
+      "type": "workflow",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Measure complexity and circular dependencies first, lock behavior with characterization tests, refactor incrementally, and verify before/after metrics.",
+      "tags": [
+        "workflow",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "prompt_only",
+      "source": {
+        "kind": "builtin",
+        "path": "workflows/migrate-refactor.md"
+      },
+      "requirements": [],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "prepare-release",
+      "name": "/prepare-release Workflow",
+      "type": "workflow",
+      "version": "2.0.0",
+      "author": "engram-hub",
+      "description": "Pre-release quality gate verifying tests, secrets, SAST security, license compliance, skill integrity, SemVer VERSION sync, and CHANGELOG.md readiness.",
+      "tags": [
+        "workflow",
+        "official"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "prompt_only",
+      "source": {
+        "kind": "builtin",
+        "path": "workflows/prepare-release.md"
+      },
+      "requirements": [],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
     }
   ],
   "bundles": [
@@ -628,7 +1904,11 @@
       "name": "Anti-AI-Slop Frontend Pack",
       "type": "bundle",
       "description": "Complete UI craft suite: design tokens, GPU micro-interactions, natural copy, static slop auditor, and the /polish-frontend workflow.",
-      "tags": ["frontend", "design", "anti-slop"],
+      "tags": [
+        "frontend",
+        "design",
+        "anti-slop"
+      ],
       "package_ids": [
         "frontend-craft",
         "ui-motion-microinteractions",
@@ -644,7 +1924,11 @@
       "name": "Backend & Security Pack",
       "type": "bundle",
       "description": "Layered API engineering, zero-downtime migrations, OpenAPI 3.1 contracts, OWASP security auditing, and DevOps deployment discipline.",
-      "tags": ["backend", "security", "devops"],
+      "tags": [
+        "backend",
+        "security",
+        "devops"
+      ],
       "package_ids": [
         "backend-architect",
         "database-migrations",
@@ -660,7 +1944,11 @@
       "name": "Solo Dev Full Pack",
       "type": "bundle",
       "description": "All core full-stack skills, persistent agent-brain MCP memory, project scanner, and /build-project + /save-to-brain workflows.",
-      "tags": ["fullstack", "starter", "memory"],
+      "tags": [
+        "fullstack",
+        "starter",
+        "memory"
+      ],
       "package_ids": [
         "frontend-craft",
         "backend-architect",
@@ -681,7 +1969,11 @@
       "name": "Debugging & QA Verification Pack",
       "type": "bundle",
       "description": "Systematic root-cause debugging, deterministic testing strategy, clean refactoring, and pre-release review gates.",
-      "tags": ["qa", "debugging", "testing"],
+      "tags": [
+        "qa",
+        "debugging",
+        "testing"
+      ],
       "package_ids": [
         "debugger-rootcause",
         "testing-strategy",
@@ -689,6 +1981,127 @@
         "refactoring-clean-code",
         "performance-optimizer",
         "deep-review"
+      ],
+      "trust_tier": "official"
+    },
+    {
+      "id": "bundle-systems-cpp-rust",
+      "name": "Systems Pack (C++ / Rust / Embedded)",
+      "type": "bundle",
+      "description": "Curated v2.0.0 bundle for Systems Pack (C++ / Rust / Embedded).",
+      "tags": [
+        "systems",
+        "rust",
+        "cpp"
+      ],
+      "package_ids": [
+        "rust-systems-craft",
+        "cpp-modern-systems",
+        "embedded-iot-basics",
+        "performance-optimizer",
+        "security-code-auditor",
+        "architecture-dep-auditor"
+      ],
+      "trust_tier": "official"
+    },
+    {
+      "id": "bundle-ai-ml-python",
+      "name": "AI / ML & Python Pack",
+      "type": "bundle",
+      "description": "Curated v2.0.0 bundle for AI / ML & Python Pack.",
+      "tags": [
+        "ai",
+        "ml",
+        "python"
+      ],
+      "package_ids": [
+        "python-systems-craft",
+        "ai-ml-engineering",
+        "llm-rag-agent-builder",
+        "data-engineering-etl",
+        "code-quality-auditor",
+        "init-project-brain"
+      ],
+      "trust_tier": "official"
+    },
+    {
+      "id": "bundle-mobile-desktop",
+      "name": "Mobile & Desktop Pack",
+      "type": "bundle",
+      "description": "Curated v2.0.0 bundle for Mobile & Desktop Pack.",
+      "tags": [
+        "mobile",
+        "desktop",
+        "tauri"
+      ],
+      "package_ids": [
+        "mobile-crossplatform",
+        "desktop-app-craft",
+        "csharp-dotnet-craft",
+        "accessibility-a11y",
+        "frontend-craft",
+        "seo-a11y-auditor"
+      ],
+      "trust_tier": "official"
+    },
+    {
+      "id": "bundle-cloud-sre",
+      "name": "Cloud, Go & SRE Pack",
+      "type": "bundle",
+      "description": "Curated v2.0.0 bundle for Cloud, Go & SRE Pack.",
+      "tags": [
+        "cloud",
+        "go",
+        "sre"
+      ],
+      "package_ids": [
+        "go-concurrency-craft",
+        "cloud-linux-networking",
+        "devops-infra",
+        "observability-sre",
+        "git-release-engineering",
+        "docker-infra-auditor"
+      ],
+      "trust_tier": "official"
+    },
+    {
+      "id": "bundle-security-audit",
+      "name": "Security Audit Pack",
+      "type": "bundle",
+      "description": "Curated v2.0.0 bundle for Security Audit Pack.",
+      "tags": [
+        "security",
+        "sast",
+        "audit"
+      ],
+      "package_ids": [
+        "security-auditor",
+        "secret-scanner",
+        "security-code-auditor",
+        "dependency-auditor",
+        "docker-infra-auditor",
+        "license-compliance-auditor",
+        "full-audit"
+      ],
+      "trust_tier": "official"
+    },
+    {
+      "id": "bundle-game-dev",
+      "name": "Game Dev & Graphics Pack",
+      "type": "bundle",
+      "description": "Curated v2.0.0 bundle for Game Dev & Graphics Pack.",
+      "tags": [
+        "gamedev",
+        "graphics",
+        "ecs"
+      ],
+      "package_ids": [
+        "game-dev-graphics",
+        "cpp-modern-systems",
+        "csharp-dotnet-craft",
+        "rust-systems-craft",
+        "performance-optimizer",
+        "debugger-rootcause"
       ],
       "trust_tier": "official"
     }

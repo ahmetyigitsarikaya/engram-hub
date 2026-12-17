@@ -57,6 +57,7 @@ from hub.backend.registry_service import (
 from hub.backend.security_scanner import scan_package
 from installer_core import (
     AntigravityAdapter,
+    discover_profiles,
     discover_repo_skills,
     discover_repo_workflows,
     get_brain_dir,
@@ -65,11 +66,18 @@ from installer_core import (
     read_json_safe,
     read_repo_version,
     run_doctor,
+    update_installation,
     write_json_clean,
 )
 from memory.brain_store import BrainStore
+from tools.audit_runner import BUILTIN_AUDITORS, run_audit
+from tools.audit_schema import emit_report
 from tools.frontend_auditor import audit_target
+from tools.git_hooks import install_pre_commit_hook, uninstall_pre_commit_hook
+from tools.ide_exporter import export_for_ide
 from tools.project_scanner import scan_project
+from tools.skill_token_auditor import audit_skills
+from tools.stack_recommender import recommend_stack
 
 
 # ---------------------------------------------------------------------------
@@ -180,6 +188,29 @@ class PackagerExportRequest(BaseModel):
     github_repo: str = "ahmetyigitsarikaya/engram-hub"
     description: str = ""
     tags: List[str] = Field(default_factory=list)
+
+
+class AuditRunRequest(BaseModel):
+    target_path: str
+    mode: str = Field(default="quick", pattern="^(quick|full)$")
+    only: Optional[List[str]] = None
+    record: bool = True
+    export_format: str = Field(default="json", pattern="^(json|markdown|sarif)$")
+
+
+class ProfileActivateRequest(BaseModel):
+    profile: str
+
+
+class IdeExportRequest(BaseModel):
+    target_path: str
+    ide: str = Field(pattern="^(cursor|claude|agents)$")
+    profile: str = "all"
+
+
+class HookManageRequest(BaseModel):
+    target_path: str
+    action: str = Field(pattern="^(install|uninstall)$")
 
 
 # ---------------------------------------------------------------------------
@@ -612,12 +643,15 @@ def create_app(
         disabled = set(state.get("disabled_skills", [])) if state else set()
         catalog = load_merged_catalog(root, home_dir=home_dir)
         official_ids = {p["id"] for p in catalog["packages"] if p["type"] == "skill" and p["trust_tier"] == "official"}
+        token_rep = audit_skills(root)
+        metrics_by_id = {m["id"]: m for m in token_rep.get("skills", [])}
         out: List[Dict[str, Any]] = []
         for sk in discover_repo_skills(root):
             sk_dir = root / "skills" / sk
             raw = (sk_dir / "SKILL.md").read_text(encoding="utf-8", errors="replace")
             meta = _parse_skill_frontmatter(raw)
             files = sorted(str(p.relative_to(sk_dir)).replace("\\", "/") for p in sk_dir.rglob("*") if p.is_file())
+            m = metrics_by_id.get(sk, {})
             out.append(
                 {
                     "id": sk,
@@ -629,6 +663,8 @@ def create_app(
                     "origin": "official" if sk in official_ids else "custom",
                     "files": files,
                     "lines": len(raw.splitlines()),
+                    "approx_tokens": m.get("approx_tokens", max(1, len(raw) // 4)),
+                    "health_status": m.get("status", "ok"),
                 }
             )
         return out
@@ -755,6 +791,75 @@ def create_app(
             return audit_target(req.target_path)
         except Exception as exc:
             raise HTTPException(status_code=400, detail={"code": "AUDIT_ERROR", "message": str(exc)})
+
+    # --- Audit Center, Profiles, Stack Recommender, IDE Export & Git Hooks (v2.0.0) ---
+    @app.get("/api/audit/auditors", dependencies=[Depends(require_token)])
+    def api_list_auditors() -> Dict[str, Any]:
+        return {"auditors": sorted(BUILTIN_AUDITORS.keys())}
+
+    @app.post("/api/audit/run", dependencies=[Depends(require_token)])
+    def api_audit_run(req: AuditRunRequest) -> Dict[str, Any]:
+        try:
+            rep = run_audit(
+                req.target_path,
+                mode=req.mode,
+                only=req.only,
+                run_external=False,
+                record_db_path=_resolve_brain_db(home_dir) if req.record else None,
+            )
+            exported = emit_report(rep, req.export_format) if req.export_format != "json" else ""
+            return {"report": rep, "exported_text": exported}
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail={"code": "AUDIT_RUN_ERROR", "message": str(exc)})
+
+    @app.get("/api/audit/history", dependencies=[Depends(require_token)])
+    def api_audit_history(project: Optional[str] = None, limit: int = 30) -> List[Dict[str, Any]]:
+        return get_store().get_audit_history(project_name=project or None, limit=limit)
+
+    @app.get("/api/profiles", dependencies=[Depends(require_token)])
+    def api_list_profiles() -> Dict[str, Any]:
+        st = load_install_state(home_dir)
+        return {
+            "active_profile": st.get("active_profile", "all") if st else "all",
+            "profiles": discover_profiles(root),
+        }
+
+    @app.post("/api/profiles/activate", dependencies=[Depends(require_token)])
+    def api_activate_profile(req: ProfileActivateRequest) -> Dict[str, Any]:
+        try:
+            st = load_install_state(home_dir)
+            if st is None:
+                res = install_or_reconfigure(root, home_dir=home_dir, profile=req.profile)
+                return {"ok": True, "active_profile": req.profile, "state": res["state"]}
+            upd = update_installation(root, home_dir=home_dir, profile=req.profile)
+            if not upd.get("ok"):
+                raise ValueError(upd.get("error", "Profile activation failed"))
+            return {"ok": True, "active_profile": req.profile, "update": upd}
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail={"code": "PROFILE_ERROR", "message": str(exc)})
+
+    @app.post("/api/recommend", dependencies=[Depends(require_token)])
+    def api_recommend_stack(req: ToolRunPathRequest) -> Dict[str, Any]:
+        try:
+            return recommend_stack(req.target_path, repo_root=root, db_path=_resolve_brain_db(home_dir))
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail={"code": "RECOMMEND_ERROR", "message": str(exc)})
+
+    @app.post("/api/ide/export", dependencies=[Depends(require_token)])
+    def api_ide_export(req: IdeExportRequest) -> Dict[str, Any]:
+        try:
+            return export_for_ide(req.target_path, ide=req.ide, profile=req.profile, repo_root=root)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail={"code": "IDE_EXPORT_ERROR", "message": str(exc)})
+
+    @app.post("/api/hooks/manage", dependencies=[Depends(require_token)])
+    def api_hooks_manage(req: HookManageRequest) -> Dict[str, Any]:
+        try:
+            if req.action == "install":
+                return install_pre_commit_hook(req.target_path, engram_root=root)
+            return uninstall_pre_commit_hook(req.target_path)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail={"code": "HOOK_ERROR", "message": str(exc)})
 
     # --- Brain Memory Explorer & Knowledge Graph ---
     @app.get("/api/brain/stats", dependencies=[Depends(require_token)])

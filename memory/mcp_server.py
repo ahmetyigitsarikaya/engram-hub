@@ -24,7 +24,7 @@ from memory.brain_store import VALID_CATEGORIES, VALID_RELATIONS, BrainStore
 
 SERVER_INFO = {
     "name": "agent-brain-mcp",
-    "version": "1.0.0",
+    "version": "2.0.0",
 }
 SUPPORTED_PROTOCOLS = ("2025-03-26", "2024-11-05")
 
@@ -175,6 +175,57 @@ TOOLS_SPEC: List[Dict[str, Any]] = [
             "required": ["memory_id"],
         },
     },
+    {
+        "name": "recommend_stack",
+        "description": "Analyze a local project directory and recommend the best engram-hub profile, skills, auditors, and matching brain memories.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "target_path": {"type": "string", "description": "Local project directory path"},
+            },
+            "required": ["target_path"],
+        },
+    },
+    {
+        "name": "run_auditor",
+        "description": "Run built-in static multi-language auditors (secret, SAST, quality, SQL, API, infra, a11y, license) safely in-process without shell execution.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "target_path": {"type": "string", "description": "Local directory or file to audit"},
+                "mode": {"type": "string", "enum": ["quick", "full"], "default": "quick"},
+                "only": {"type": "array", "items": {"type": "string"}},
+                "record": {"type": "boolean", "default": False},
+            },
+            "required": ["target_path"],
+        },
+    },
+    {
+        "name": "list_skills",
+        "description": "List all installed engram-hub skills with approximate token counts and health status.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "get_skill_routing",
+        "description": "Query engram-hub's full skill routing index (orchestrator/ROUTING_INDEX.md) by language, framework, or keyword.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "default": ""},
+            },
+        },
+    },
+    {
+        "name": "get_audit_history",
+        "description": "Retrieve historical audit scores and summaries recorded in brain.db (audit_runs).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project_name": {"type": "string"},
+                "limit": {"type": "integer", "default": 20, "minimum": 1, "maximum": 100},
+            },
+        },
+    },
 ]
 
 
@@ -191,6 +242,20 @@ def _send(payload: Dict[str, Any]) -> None:
 
 def _error_response(req_id: Any, code: int, message: str) -> Dict[str, Any]:
     return {"jsonrpc": "2.0", "id": req_id, "error": {"code": code, "message": message}}
+
+
+def _validate_target_path(raw_path: str) -> Path:
+    import os as _os
+
+    p = Path(raw_path).expanduser().resolve()
+    if not p.exists():
+        raise ValueError(f"Target path does not exist: {p}")
+    allow_env = _os.environ.get("ENGRAM_ALLOWED_ROOTS", "").strip()
+    if allow_env:
+        allowed = [Path(r.strip()).expanduser().resolve() for r in allow_env.split(_os.pathsep) if r.strip()]
+        if allowed and not any(p == root or p.is_relative_to(root) for root in allowed):
+            raise ValueError(f"Path `{p}` is outside ENGRAM_ALLOWED_ROOTS boundary.")
+    return p
 
 
 def _dispatch_tool(store: BrainStore, name: str, args: Dict[str, Any]) -> Dict[str, Any]:
@@ -264,6 +329,41 @@ def _dispatch_tool(store: BrainStore, name: str, args: Dict[str, Any]) -> Dict[s
     elif name == "delete_memory":
         deleted = store.delete_memory(int(args["memory_id"]))
         result = {"deleted": deleted, "memory_id": int(args["memory_id"])}
+    elif name == "recommend_stack":
+        from tools.stack_recommender import recommend_stack
+
+        target = _validate_target_path(args["target_path"])
+        result = recommend_stack(target, repo_root=REPO_ROOT, db_path=store.db_path)
+    elif name == "run_auditor":
+        from tools.audit_runner import run_audit
+
+        target = _validate_target_path(args["target_path"])
+        result = run_audit(
+            target,
+            mode=str(args.get("mode", "quick")),
+            only=args.get("only"),
+            run_external=False,
+            record_db_path=store.db_path if args.get("record") else None,
+        )
+    elif name == "list_skills":
+        from tools.skill_token_auditor import audit_skills
+
+        rep = audit_skills(REPO_ROOT)
+        result = {"count": rep["skills_audited"], "skills": rep["skills"]}
+    elif name == "get_skill_routing":
+        routing_file = REPO_ROOT / "orchestrator" / "ROUTING_INDEX.md"
+        txt = routing_file.read_text(encoding="utf-8", errors="replace") if routing_file.exists() else ""
+        q = str(args.get("query", "")).strip().lower()
+        if q:
+            matched = [ln for ln in txt.splitlines() if q in ln.lower()]
+            result = {"query": q, "matches": matched[:40]}
+        else:
+            result = {"routing_index": txt[:12000]}
+    elif name == "get_audit_history":
+        result = store.get_audit_history(
+            project_name=args.get("project_name"),
+            limit=int(args.get("limit", 20)),
+        )
     else:
         raise KeyError(f"Unknown tool: {name}")
 

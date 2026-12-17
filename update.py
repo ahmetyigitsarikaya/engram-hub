@@ -31,6 +31,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--dry-run", action="store_true", help="Show planned changes without modifying any file")
     p.add_argument("--check", action="store_true", help="Check version and diff only")
     p.add_argument("--git-pull", action="store_true", help="Run safe git pull --ff-only before updating")
+    p.add_argument("--profile", default=None, help="Switch active skill profile during update")
     p.add_argument("--no-color", action="store_true", help="Disable ANSI colors")
     return p
 
@@ -74,6 +75,7 @@ def main(argv: list[str] | None = None) -> int:
         dry_run=args.dry_run,
         check_only=args.check,
         git_pull=args.git_pull,
+        profile=args.profile,
     )
 
     if not plan.get("ok"):

@@ -209,6 +209,20 @@ class BrainStore:
 
                 CREATE INDEX IF NOT EXISTS idx_links_source ON memory_links(source_id);
                 CREATE INDEX IF NOT EXISTS idx_links_target ON memory_links(target_id);
+
+                CREATE TABLE IF NOT EXISTS audit_runs (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    project_name TEXT NOT NULL,
+                    target_path TEXT NOT NULL,
+                    mode TEXT NOT NULL DEFAULT 'quick',
+                    score INTEGER NOT NULL,
+                    summary_json TEXT NOT NULL DEFAULT '{}',
+                    auditors_json TEXT NOT NULL DEFAULT '[]',
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_audit_runs_project
+                    ON audit_runs(project_name, created_at DESC);
                 """
             )
 
@@ -553,18 +567,22 @@ class BrainStore:
         limit: int = 50,
         offset: int = 0,
     ) -> List[Dict[str, Any]]:
-        clauses: List[str] = []
-        params: List[Any] = []
-        if project_name:
-            clauses.append("normalized_project LIKE ?")
-            params.append(f"%{normalize_text(project_name)}%")
-        if category:
-            clauses.append("category = ?")
-            params.append(self._validate_category(category))
-
-        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-        sql = f"SELECT * FROM memories {where_sql} ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?"
-        params.extend([max(1, int(limit)), max(0, int(offset))])
+        proj_param = f"%{normalize_text(project_name)}%" if project_name else None
+        cat_param = self._validate_category(category) if category else None
+        sql = (
+            "SELECT * FROM memories "
+            "WHERE (? IS NULL OR normalized_project LIKE ?) "
+            "AND (? IS NULL OR category = ?) "
+            "ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?"
+        )
+        params: List[Any] = [
+            proj_param,
+            proj_param,
+            cat_param,
+            cat_param,
+            max(1, int(limit)),
+            max(0, int(offset)),
+        ]
 
         with self._connect() as conn:
             rows = conn.execute(sql, params).fetchall()
@@ -660,16 +678,14 @@ class BrainStore:
 
             # Substring fallback for partial matches inside compound tokens (e.g. "bar" in "navbar")
             if len(hits) < limit and norm_q:
-                clauses = []
-                params = []
-                if norm_proj:
-                    clauses.append("normalized_project LIKE ?")
-                    params.append(f"%{norm_proj}%")
-                if cat_filter:
-                    clauses.append("category = ?")
-                    params.append(cat_filter)
-                where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-                for row in conn.execute(f"SELECT * FROM memories {where_sql}", params).fetchall():
+                proj_like = f"%{norm_proj}%" if norm_proj else None
+                fallback_sql = (
+                    "SELECT * FROM memories "
+                    "WHERE (? IS NULL OR normalized_project LIKE ?) "
+                    "AND (? IS NULL OR category = ?)"
+                )
+                fallback_params = [proj_like, proj_like, cat_filter, cat_filter]
+                for row in conn.execute(fallback_sql, fallback_params).fetchall():
                     mid = int(row["id"])
                     if mid in seen_ids:
                         continue
@@ -751,13 +767,84 @@ class BrainStore:
                     "SELECT project_name, COUNT(*) AS cnt FROM memories GROUP BY project_name ORDER BY cnt DESC"
                 ).fetchall()
             }
+            audit_count = conn.execute("SELECT COUNT(*) FROM audit_runs").fetchone()[0]
         return {
             "db_path": str(self.db_path),
             "total_memories": int(total),
             "total_links": int(links),
+            "total_audit_runs": int(audit_count),
             "by_category": by_cat,
             "by_project": by_proj,
         }
+
+    def record_audit_run(
+        self,
+        *,
+        project_name: str,
+        target_path: str,
+        mode: str,
+        score: int,
+        summary: Dict[str, Any],
+        auditors_run: Sequence[str],
+    ) -> Dict[str, Any]:
+        now = utc_now_iso()
+        with self._connect() as conn:
+            cur = conn.execute(
+                """
+                INSERT INTO audit_runs (
+                    project_name, target_path, mode, score, summary_json, auditors_json, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    project_name.strip() or "unknown",
+                    str(target_path),
+                    mode,
+                    int(score),
+                    json.dumps(summary, ensure_ascii=False),
+                    json.dumps(list(auditors_run), ensure_ascii=False),
+                    now,
+                ),
+            )
+            rid = int(cur.lastrowid)
+        return {
+            "id": rid,
+            "project_name": project_name,
+            "target_path": str(target_path),
+            "mode": mode,
+            "score": int(score),
+            "summary": summary,
+            "auditors_run": list(auditors_run),
+            "created_at": now,
+        }
+
+    def get_audit_history(
+        self,
+        *,
+        project_name: Optional[str] = None,
+        limit: int = 30,
+    ) -> List[Dict[str, Any]]:
+        proj_like = f"%{project_name.strip().lower()}%" if project_name else None
+        sql = (
+            "SELECT * FROM audit_runs "
+            "WHERE (? IS NULL OR LOWER(project_name) LIKE ?) "
+            "ORDER BY id DESC LIMIT ?"
+        )
+        params: List[Any] = [proj_like, proj_like, max(1, int(limit))]
+        with self._connect() as conn:
+            rows = conn.execute(sql, params).fetchall()
+        out: List[Dict[str, Any]] = []
+        for r in rows:
+            out.append({
+                "id": int(r["id"]),
+                "project_name": r["project_name"],
+                "target_path": r["target_path"],
+                "mode": r["mode"],
+                "score": int(r["score"]),
+                "summary": json.loads(r["summary_json"] or "{}"),
+                "auditors_run": json.loads(r["auditors_json"] or "[]"),
+                "created_at": r["created_at"],
+            })
+        return out
 
     def export_json(self, output_path: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
         with self._connect() as conn:

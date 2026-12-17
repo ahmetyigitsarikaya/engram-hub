@@ -1,41 +1,33 @@
 ---
-description: Global entry point and skill routing table for the engram-hub multi-agent ecosystem.
+description: Compact global entry point and two-layer routing pointer for engram-hub v2.0.0.
 ---
 
 # engram-hub — Global Agent Operating Rules
 
-Keep context lean. Never load every skill at once; activate only the skills required for the active task via progressive disclosure.
+Keep context lean. Never load all 38 skills at once; activate only the skills matching the active language or domain via progressive disclosure. For the complete trigger, language, and priority matrix, consult `orchestrator/ROUTING_INDEX.md`.
 
 ## 1. Non-Negotiable Core Laws
-1. **Brain First, Brain Last**: Before starting non-trivial architecture, UI, or cross-project work, query `agent-brain` (`search_memory` / `recall_project`). After solving a reusable pattern, design token set, or non-obvious bugfix, persist it via `memory-curator`.
-2. **Evidence Before Claims**: Never claim tests pass, builds succeed, or bugs are fixed without executing the fresh verification command in the current turn and inspecting its exit code and output.
-3. **Root Cause Before Fixes**: Never apply speculative patches to symptoms. Reproduce, isolate boundaries, and prove the root cause first (`debugger-rootcause`).
-4. **Anti-AI-Slop Mandate**: For any UI or user-facing copy, reject generic purple/violet gradients, glowing orbs, symmetrical 3-card clichés, emoji-decorated labels, and hype vocabulary (`frontend-craft` + `humanizer-copy`).
-5. **Two-Plane Discipline**: For multi-domain tasks (e.g., Backend + Frontend + QA), follow `orchestrator/MASTER_ORCHESTRATOR.md` and pass explicit contracts defined in `orchestrator/SUBAGENT_PROTOCOL.md`.
+1. **Brain First, Brain Last**: Before starting non-trivial architecture, debugging, or cross-project work, query `agent-brain` (`search_memory` / `recall_project`). After solving a reusable pattern, design token set, or non-obvious root cause, persist it via `memory-curator`.
+2. **Evidence Before Claims**: Never claim tests pass, builds succeed, audits are clean, or bugs are fixed without executing the fresh verification command in the current turn and inspecting its exit code and output.
+3. **Root Cause Before Fixes**: Never apply speculative patches to symptoms. Reproduce, instrument boundaries, and prove the root cause first (`debugger-rootcause`).
+4. **Anti-AI-Slop Mandate**: Reject generic purple/violet gradients, glow blobs, symmetrical 3-card clichés, emoji-decorated UI labels, and hype prose (`frontend-craft` + `humanizer-copy`).
+5. **Two-Plane Discipline**: For multi-domain tasks, follow `orchestrator/MASTER_ORCHESTRATOR.md` and pass explicit contracts defined in `orchestrator/SUBAGENT_PROTOCOL.md`.
 
-## 2. Skill Routing Table
+## 2. Category-Level Skill Routing (Details in `orchestrator/ROUTING_INDEX.md`)
 
-| Task Signal / Domain | Primary Skill (`skills/<name>/SKILL.md`) | Companion Skills |
-| :--- | :--- | :--- |
-| UI design, layout, CSS/Tailwind, dark/light themes | `frontend-craft` | `humanizer-copy`, `ui-motion-microinteractions` |
-| Animations, transitions, hover/tap feedback | `ui-motion-microinteractions` | `frontend-craft` |
-| Headlines, empty states, microcopy, README prose | `humanizer-copy` | `frontend-craft` |
-| API design, services, auth, caching, layering | `backend-architect` | `database-migrations`, `api-docs-openapi` |
-| Frontend <-> Backend types, env, E2E data flow | `fullstack-integrator` | `backend-architect`, `frontend-craft` |
-| Schema changes, indexes, migrations, N+1 queries | `database-migrations` | `backend-architect`, `performance-optimizer` |
-| Metadata, JSON-LD, OpenGraph, semantic HTML, CWV | `seo-growth` | `frontend-craft`, `performance-optimizer` |
-| Threat modeling, OWASP, auth/XSS/SQLi/secrets | `security-auditor` | `qa-code-reviewer` |
-| Docker, Compose, CI/CD, Nginx/Caddy, Linux deploy | `devops-infra` | `security-auditor` |
-| Bugs, test failures, crashes, stack traces | `debugger-rootcause` | `testing-strategy` |
-| Pre-merge review, edge cases, lint/type/build gate | `qa-code-reviewer` | `security-auditor`, `testing-strategy` |
-| Unit, integration, contract, and E2E test suites | `testing-strategy` | `qa-code-reviewer` |
-| Bundle size, re-renders, memory leaks, slow queries | `performance-optimizer` | `database-migrations`, `frontend-craft` |
-| OpenAPI 3.1 specs, API examples, error catalogs | `api-docs-openapi` | `backend-architect` |
-| Legacy cleanup, complexity reduction, modularization | `refactoring-clean-code` | `testing-strategy`, `qa-code-reviewer` |
-| Saving/recalling cross-project patterns & decisions | `memory-curator` | *(any active skill)* |
+| Domain / Stack Signal | Primary Skills (`skills/<name>/SKILL.md`) |
+| :--- | :--- |
+| **Web UI, Design, Motion, Copy, A11y, i18n** | `frontend-craft`, `ui-motion-microinteractions`, `humanizer-copy`, `accessibility-a11y`, `seo-growth`, `i18n-localization` |
+| **Backend, API, Full-Stack & Databases** | `backend-architect`, `fullstack-integrator`, `sql-database-architect`, `database-migrations`, `api-docs-openapi` |
+| **Language & Runtime Specialists** | `python-systems-craft`, `typescript-node-craft`, `rust-systems-craft`, `cpp-modern-systems`, `go-concurrency-craft`, `csharp-dotnet-craft`, `php-modern-backend` |
+| **Mobile, Desktop, Game & Embedded** | `mobile-crossplatform`, `desktop-app-craft`, `game-dev-graphics`, `embedded-iot-basics` |
+| **AI/ML, LLM/RAG & Data Pipelines** | `ai-ml-engineering`, `llm-rag-agent-builder`, `data-engineering-etl` |
+| **Security, Cloud, SRE & Release** | `security-auditor`, `devops-infra`, `cloud-linux-networking`, `observability-sre`, `git-release-engineering` |
+| **Quality, Debugging, Architecture & Docs** | `debugger-rootcause`, `qa-code-reviewer`, `testing-strategy`, `performance-optimizer`, `refactoring-clean-code`, `software-architecture-adr`, `tech-writing-docs`, `memory-curator` |
 
-## 3. Core Ecosystem Paths
-- **Orchestrator**: `orchestrator/MASTER_ORCHESTRATOR.md` & `orchestrator/SUBAGENT_PROTOCOL.md`
-- **Persistent Memory**: `memory/memory_cli.py` (CLI) & `memory/mcp_server.py` (MCP stdio server)
-- **Utilities**: `tools/project_scanner.py`, `tools/pattern_extractor.py`, `tools/frontend_auditor.py`, `tools/context_packer.py`
-- **Workflows**: `workflows/build-project.md`, `save-to-brain.md`, `reuse-from-brain.md`, `polish-frontend.md`, `deep-review.md`
+## 3. Core Ecosystem Entrypoints
+- **Unified CLI**: `python engram_cli.py` (`scan`, `audit`, `recommend`, `profile`, `brain`, `hub`, `hook`, `export-ide`, `doctor`, `update`)
+- **Orchestrator & Routing**: `orchestrator/MASTER_ORCHESTRATOR.md`, `SUBAGENT_PROTOCOL.md`, `ROUTING_INDEX.md`
+- **Multi-Language Audits**: `tools/audit_runner.py` (JSON / Markdown / SARIF) + 12 specialized static auditors
+- **Persistent Memory & MCP**: `memory/memory_cli.py` & `memory/mcp_server.py` (SQLite + FTS5 + `memory_links` + `audit_runs`)
+- **Profiles & Workflows**: `profiles/*.json` (9 curated profiles) & `workflows/*.md` (11 slash workflows)

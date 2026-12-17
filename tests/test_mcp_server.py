@@ -166,6 +166,11 @@ class TestMCPServerStdio(unittest.TestCase):
                 "link_memories",
                 "update_memory",
                 "delete_memory",
+                "recommend_stack",
+                "run_auditor",
+                "list_skills",
+                "get_skill_routing",
+                "get_audit_history",
             }
             self.assertEqual(tool_names, expected)
 

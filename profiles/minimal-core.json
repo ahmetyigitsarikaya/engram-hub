@@ -1,0 +1,24 @@
+{
+  "name": "minimal-core",
+  "title": "Minimal Core (Ultra-Lean)",
+  "description": "Smallest token footprint: debugging, QA verification gate, security, testing, refactoring, and memory.",
+  "skills": [
+    "debugger-rootcause",
+    "qa-code-reviewer",
+    "security-auditor",
+    "testing-strategy",
+    "refactoring-clean-code",
+    "memory-curator"
+  ],
+  "auditors": [
+    "secret_scanner",
+    "security_code_auditor",
+    "code_quality_auditor"
+  ],
+  "workflows": [
+    "debug-incident",
+    "deep-review",
+    "save-to-brain",
+    "reuse-from-brain"
+  ]
+}

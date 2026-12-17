@@ -1,0 +1,36 @@
+{
+  "name": "ai-ml-python",
+  "title": "AI / ML & Python Data Engineering",
+  "description": "PyTorch, VRAM/LoRA, LLM/RAG agents, ETL data pipelines, and strict Python systems.",
+  "skills": [
+    "python-systems-craft",
+    "ai-ml-engineering",
+    "llm-rag-agent-builder",
+    "data-engineering-etl",
+    "sql-database-architect",
+    "backend-architect",
+    "performance-optimizer",
+    "security-auditor",
+    "debugger-rootcause",
+    "testing-strategy",
+    "qa-code-reviewer",
+    "observability-sre",
+    "memory-curator"
+  ],
+  "auditors": [
+    "secret_scanner",
+    "security_code_auditor",
+    "dependency_auditor",
+    "code_quality_auditor",
+    "architecture_dep_auditor",
+    "sql_schema_auditor"
+  ],
+  "workflows": [
+    "init-project-brain",
+    "full-audit",
+    "debug-incident",
+    "save-to-brain",
+    "reuse-from-brain",
+    "deep-review"
+  ]
+}

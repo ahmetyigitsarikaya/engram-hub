@@ -1,0 +1,38 @@
+{
+  "name": "mobile-desktop",
+  "title": "Mobile & Desktop Applications",
+  "description": "React Native/Expo, Flutter, Tauri v2, Qt/PySide6, Electron/WebView2, and C#/.NET MAUI.",
+  "skills": [
+    "mobile-crossplatform",
+    "desktop-app-craft",
+    "frontend-craft",
+    "ui-motion-microinteractions",
+    "accessibility-a11y",
+    "humanizer-copy",
+    "i18n-localization",
+    "typescript-node-craft",
+    "csharp-dotnet-craft",
+    "rust-systems-craft",
+    "security-auditor",
+    "performance-optimizer",
+    "debugger-rootcause",
+    "testing-strategy",
+    "qa-code-reviewer",
+    "memory-curator"
+  ],
+  "auditors": [
+    "secret_scanner",
+    "security_code_auditor",
+    "frontend_auditor",
+    "code_quality_auditor",
+    "dependency_auditor",
+    "license_compliance_auditor"
+  ],
+  "workflows": [
+    "build-project",
+    "polish-frontend",
+    "full-audit",
+    "prepare-release",
+    "save-to-brain"
+  ]
+}

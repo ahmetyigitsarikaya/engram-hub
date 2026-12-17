@@ -1,0 +1,32 @@
+{
+  "name": "game-dev-graphics",
+  "title": "Game Dev & Real-Time Graphics",
+  "description": "Fixed-timestep game loops, ECS, Vulkan/DX12/WebGPU shaders, modern C++/C#/Rust, and frame pacing.",
+  "skills": [
+    "game-dev-graphics",
+    "cpp-modern-systems",
+    "csharp-dotnet-craft",
+    "rust-systems-craft",
+    "performance-optimizer",
+    "debugger-rootcause",
+    "testing-strategy",
+    "refactoring-clean-code",
+    "software-architecture-adr",
+    "qa-code-reviewer",
+    "memory-curator"
+  ],
+  "auditors": [
+    "secret_scanner",
+    "security_code_auditor",
+    "code_quality_auditor",
+    "architecture_dep_auditor",
+    "license_compliance_auditor"
+  ],
+  "workflows": [
+    "init-project-brain",
+    "debug-incident",
+    "migrate-refactor",
+    "full-audit",
+    "save-to-brain"
+  ]
+}

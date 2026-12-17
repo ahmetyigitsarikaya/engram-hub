@@ -1,0 +1,31 @@
+{
+  "name": "security-audit",
+  "title": "Security & Compliance Audit",
+  "description": "Defensive OWASP audits, SAST, secret scanning, infra hardening, SQL/API safety, and license compliance.",
+  "skills": [
+    "security-auditor",
+    "qa-code-reviewer",
+    "debugger-rootcause",
+    "cloud-linux-networking",
+    "devops-infra",
+    "sql-database-architect",
+    "api-docs-openapi",
+    "observability-sre",
+    "memory-curator"
+  ],
+  "auditors": [
+    "secret_scanner",
+    "security_code_auditor",
+    "dependency_auditor",
+    "docker_infra_auditor",
+    "sql_schema_auditor",
+    "api_contract_auditor",
+    "license_compliance_auditor"
+  ],
+  "workflows": [
+    "full-audit",
+    "deep-review",
+    "debug-incident",
+    "prepare-release"
+  ]
+}

@@ -196,6 +196,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="AiSkillSet Antigravity Installer (pure Python stdlib)")
     p.add_argument("--yes", "-y", action="store_true", help="Non-interactive install with smart defaults")
     p.add_argument("--mode", choices=("register", "copy", "symlink"), default="register")
+    p.add_argument("--profile", default=None, help="Activate a skill profile from profiles/*.json (e.g. fullstack-web, all)")
     p.add_argument("--venv", action="store_true", help="Create/use local .venv (default: current Python)")
     p.add_argument("--brain-db", default=None, help="Custom path for brain.db")
     p.add_argument("--doctor", action="store_true", help="Run health checks and exit")
@@ -237,6 +238,7 @@ def main(argv: list[str] | None = None) -> int:
             use_venv=args.venv,
             brain_db_path=args.brain_db,
             previous_state=prev,
+            profile=args.profile,
         )
         print(c.green(f"Installed AiSkillSet v{res['state']['installed_version']} (mode={mode})."))
         doc = run_doctor(REPO_ROOT)

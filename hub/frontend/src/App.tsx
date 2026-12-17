@@ -7,6 +7,7 @@ import {
   Loader2,
   Search,
   Settings,
+  ShieldCheck,
   Store,
   Terminal,
   X,
@@ -14,6 +15,7 @@ import {
 } from "lucide-react";
 import { apiFetch } from "./api";
 import { CommandPalette } from "./components/CommandPalette";
+import { AuditCenterView } from "./views/AuditCenterView";
 import { BrainView } from "./views/BrainView";
 import { OverviewView } from "./views/OverviewView";
 import { SettingsView } from "./views/SettingsView";
@@ -33,6 +35,7 @@ import type {
 
 const NAV_ITEMS: Array<{ id: NavSection; label: string; icon: typeof Activity }> = [
   { id: "overview", label: "Genel Bakış", icon: Activity },
+  { id: "audit", label: "Audit & Profiller", icon: ShieldCheck },
   { id: "store", label: "Store", icon: Store },
   { id: "skills", label: "Skill & Workflow", icon: BookOpen },
   { id: "studio", label: "Tools & MCP Studio", icon: Terminal },
@@ -220,6 +223,13 @@ export default function App() {
               onDoctor={handleRunDoctor}
               onCheckUpdates={handleCheckUpdates}
               onNavigate={(s) => navigateTo(s)}
+            />
+          )}
+          {section === "audit" && (
+            <AuditCenterView
+              repoRoot={overview?.repo_root || "."}
+              onRefreshCore={refreshCore}
+              onActivity={pushActivity}
             />
           )}
           {section === "store" && (

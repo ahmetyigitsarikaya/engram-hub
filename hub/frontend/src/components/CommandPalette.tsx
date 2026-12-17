@@ -30,6 +30,7 @@ export function CommandPalette({ open, onClose, skills, onNavigate, onRunDoctor,
   const commands = useMemo<PaletteCommand[]>(() => {
     const base: PaletteCommand[] = [
       { id: "nav-overview", label: "Genel Bakış & Doctor", hint: "Dashboard", group: "Gezinme", icon: Activity, action: () => onNavigate("overview") },
+      { id: "nav-audit", label: "Audit Center & Profiller", hint: "SARIF / Hook", group: "Gezinme", icon: Activity, action: () => onNavigate("audit") },
       { id: "nav-store", label: "Store — Skill, Tool & MCP Mağazası", hint: "Paket kur", group: "Gezinme", icon: Store, action: () => onNavigate("store") },
       { id: "nav-skills", label: "Kurulu Skill & Workflow Yöneticisi", hint: "Editör", group: "Gezinme", icon: BookOpen, action: () => onNavigate("skills") },
       { id: "nav-studio", label: "Tools & MCP Studio Playground", hint: "Test et", group: "Gezinme", icon: Terminal, action: () => onNavigate("studio") },

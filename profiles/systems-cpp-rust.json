@@ -1,0 +1,35 @@
+{
+  "name": "systems-cpp-rust",
+  "title": "Systems Engineering (C++ / Rust / Embedded)",
+  "description": "Low-level systems, memory-safe Rust, modern C++20/23, embedded/IoT, and performance profiling.",
+  "skills": [
+    "rust-systems-craft",
+    "cpp-modern-systems",
+    "embedded-iot-basics",
+    "performance-optimizer",
+    "security-auditor",
+    "debugger-rootcause",
+    "testing-strategy",
+    "qa-code-reviewer",
+    "refactoring-clean-code",
+    "software-architecture-adr",
+    "git-release-engineering",
+    "memory-curator"
+  ],
+  "auditors": [
+    "secret_scanner",
+    "security_code_auditor",
+    "code_quality_auditor",
+    "dependency_auditor",
+    "architecture_dep_auditor",
+    "license_compliance_auditor"
+  ],
+  "workflows": [
+    "init-project-brain",
+    "full-audit",
+    "debug-incident",
+    "migrate-refactor",
+    "prepare-release",
+    "save-to-brain"
+  ]
+}

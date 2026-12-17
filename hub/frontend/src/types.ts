@@ -1,4 +1,4 @@
-export type NavSection = "overview" | "store" | "skills" | "studio" | "brain" | "settings";
+export type NavSection = "overview" | "audit" | "store" | "skills" | "studio" | "brain" | "settings";
 
 export interface ActivityItem {
   id: string;
@@ -122,6 +122,8 @@ export interface SkillSummary {
   origin: "official" | "custom";
   files: string[];
   lines: number;
+  approx_tokens?: number;
+  health_status?: "ok" | "warn";
 }
 
 export interface WorkflowItem {
