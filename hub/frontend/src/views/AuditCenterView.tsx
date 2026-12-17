@@ -197,27 +197,27 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
 
   return (
     <div className="space-y-6">
-      <div className="border-b border-white/[0.08] pb-5">
-        <h1 className="text-2xl font-medium tracking-tight text-[#F4F5F7]">Audit Center & Profiller</h1>
-        <p className="mt-1 text-sm text-[#9CA3AF]">
+      <div className="border-b border-hairline pb-5">
+        <h1 className="text-2xl font-medium tracking-tight text-fg">Audit Center & Profiller</h1>
+        <p className="mt-1 text-sm text-fg-2">
           Çok dilli statik denetleyiciler (JSON / Markdown / SARIF), akıllı profil önerici, IDE dışa aktarım ve Git kancaları
         </p>
       </div>
 
       {/* Runner Controls */}
-      <div className="rounded-xl border border-white/[0.08] bg-[#101216] p-5 space-y-4">
+      <div className="rounded-xl border border-hairline bg-surface p-5 space-y-4">
         <div className="flex flex-wrap gap-2">
-          <input
+          <input aria-label="Denetlenecek proje klasörü yolu"
             value={targetPath}
             onChange={(e) => setTargetPath(e.target.value)}
             placeholder="Denetlenecek proje klasörü yolu"
-            className="flex-1 min-w-[260px] rounded-lg border border-white/[0.08] bg-[#0B0C0F] px-3 py-2 font-mono text-xs text-[#F4F5F7]"
+            className="flex-1 min-w-[260px] rounded-lg border border-hairline bg-sidebar px-3 py-2 font-mono text-xs text-fg"
           />
           <select
             aria-label="Denetim modu"
             value={mode}
             onChange={(e) => setMode(e.target.value as "quick" | "full")}
-            className="rounded-lg border border-white/[0.08] bg-[#0B0C0F] px-3 py-2 text-xs text-[#F4F5F7]"
+            className="rounded-lg border border-hairline bg-sidebar px-3 py-2 text-xs text-fg"
           >
             <option value="quick">Hızlı (Quick)</option>
             <option value="full">Tam (Full)</option>
@@ -226,7 +226,7 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
             type="button"
             disabled={busy}
             onClick={runAuditNow}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#F4F5F7] px-4 py-2 text-xs font-medium text-[#090A0C] hover:bg-white disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-fg px-4 py-2 text-xs font-medium text-recess hover:bg-white disabled:opacity-50"
           >
             <Play className="h-3.5 w-3.5" strokeWidth={1.5} />
             Denetimi Başlat
@@ -234,7 +234,7 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
           <button
             type="button"
             onClick={handleRecommend}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.12] bg-[#171A20] px-3.5 py-2 text-xs font-medium text-[#38BDF8] hover:bg-white/[0.1]"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-strong bg-elevated px-3.5 py-2 text-xs font-medium text-signal hover:bg-white/[0.1]"
           >
             <Sparkles className="h-3.5 w-3.5" strokeWidth={1.5} />
             Yığın & Profil Öner
@@ -251,8 +251,8 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
                 onClick={() => toggleAuditor(aud)}
                 className={`rounded-md border px-2 py-1 font-mono text-[11px] transition-colors duration-100 ${
                   active
-                    ? "border-[#38BDF8]/50 bg-[#38BDF8]/15 text-[#38BDF8]"
-                    : "border-white/[0.08] bg-[#0B0C0F] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                    ? "border-signal/50 bg-signal/15 text-signal"
+                    : "border-hairline bg-sidebar text-fg-2 hover:text-fg"
                 }`}
               >
                 {aud}
@@ -262,19 +262,19 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
         </div>
 
         {recommendation && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#38BDF8]/30 bg-[#38BDF8]/10 p-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-signal/30 bg-signal/10 p-3 text-xs">
             <div>
-              <span className="font-medium text-[#F4F5F7]">
-                Önerilen Profil: <span className="font-mono text-[#38BDF8]">{recommendation.recommended_profile}</span>
+              <span className="font-medium text-fg">
+                Önerilen Profil: <span className="font-mono text-signal">{recommendation.recommended_profile}</span>
               </span>
-              <span className="ml-2 text-[#D1D5DB]">
+              <span className="ml-2 text-fg-soft">
                 ({recommendation.detected_stack.join(", ") || "Genel"}) · {recommendation.recommended_skills.length} skill
               </span>
             </div>
             <button
               type="button"
               onClick={() => handleActivateProfile(recommendation.recommended_profile)}
-              className="rounded-md bg-[#F4F5F7] px-3 py-1.5 text-xs font-medium text-[#090A0C]"
+              className="rounded-md bg-fg px-3 py-1.5 text-xs font-medium text-recess"
             >
               Tek Tıkla Aktif Et
             </button>
@@ -284,13 +284,13 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
 
       {/* Results & History */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="rounded-xl border border-white/[0.08] bg-[#101216] p-5 space-y-4 lg:col-span-8">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-3">
+        <div className="rounded-xl border border-hairline bg-surface p-5 space-y-4 lg:col-span-8">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-soft pb-3">
             <div className="flex items-center gap-2">
-              <ShieldAlert className="h-4 w-4 text-[#9CA3AF]" strokeWidth={1.5} />
-              <h2 className="text-sm font-medium text-[#F4F5F7]">Denetim Bulguları</h2>
+              <ShieldAlert className="h-4 w-4 text-fg-2" strokeWidth={1.5} />
+              <h2 className="text-sm font-medium text-fg">Denetim Bulguları</h2>
               {report && (
-                <span className="rounded border border-white/[0.1] bg-[#171A20] px-2 py-0.5 font-mono text-xs text-[#F4F5F7] tabular-nums">
+                <span className="rounded border border-hairline bg-elevated px-2 py-0.5 font-mono text-xs text-fg tabular-nums">
                   {report.score}/100
                 </span>
               )}
@@ -302,7 +302,7 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
                     key={fmt}
                     type="button"
                     onClick={() => exportReport(fmt)}
-                    className="inline-flex items-center gap-1 rounded border border-white/[0.1] bg-[#0B0C0F] px-2 py-1 font-mono text-[11px] uppercase text-[#D1D5DB] hover:bg-white/[0.08]"
+                    className="inline-flex items-center gap-1 rounded border border-hairline bg-sidebar px-2 py-1 font-mono text-[11px] uppercase text-fg-soft hover:bg-white/[0.08]"
                   >
                     <Download className="h-3 w-3" strokeWidth={1.5} />
                     {fmt}
@@ -318,7 +318,7 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
                 aria-label="Önem filtresi"
                 value={sevFilter}
                 onChange={(e) => setSevFilter(e.target.value)}
-                className="rounded border border-white/[0.08] bg-[#0B0C0F] px-2.5 py-1 text-xs text-[#D1D5DB]"
+                className="rounded border border-hairline bg-sidebar px-2.5 py-1 text-xs text-fg-soft"
               >
                 <option value="all">Tüm önemler ({report.findings.length})</option>
                 <option value="critical">critical ({report.summary.critical || 0})</option>
@@ -331,7 +331,7 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
                 aria-label="Kategori filtresi"
                 value={catFilter}
                 onChange={(e) => setCatFilter(e.target.value)}
-                className="rounded border border-white/[0.08] bg-[#0B0C0F] px-2.5 py-1 text-xs text-[#D1D5DB]"
+                className="rounded border border-hairline bg-sidebar px-2.5 py-1 text-xs text-fg-soft"
               >
                 <option value="all">Tüm kategoriler</option>
                 {Array.from(new Set(report.findings.map((f) => f.category))).map((c) => (
@@ -344,33 +344,33 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
           )}
 
           {!report ? (
-            <p className="py-10 text-center text-xs text-[#6B7280]">
+            <p className="py-10 text-center text-xs text-fg-muted">
               Bir klasör seçip Denetimi Başlat butonuna basın.
             </p>
           ) : filteredFindings.length === 0 ? (
-            <p className="py-6 text-center text-xs text-[#4ADE80]">Seçili filtrede bulgu yok.</p>
+            <p className="py-6 text-center text-xs text-ok-fg">Seçili filtrede bulgu yok.</p>
           ) : (
             <div className="max-h-96 overflow-y-auto space-y-2 pr-1">
               {filteredFindings.slice(0, 80).map((f, idx) => (
-                <div key={`${f.id}-${idx}`} className="rounded-lg border border-white/[0.08] bg-[#0B0C0F] p-3 text-xs space-y-1">
+                <div key={`${f.id}-${idx}`} className="rounded-lg border border-hairline bg-sidebar p-3 text-xs space-y-1">
                   <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
-                    <span className="text-[#F4F5F7]">
+                    <span className="text-fg">
                       {f.rule} · {f.file}:{f.line}
                     </span>
                     <span
                       className={`uppercase ${
                         f.severity === "critical" || f.severity === "high"
-                          ? "text-[#F87171]"
+                          ? "text-danger-fg"
                           : f.severity === "medium"
-                            ? "text-[#FBBF24]"
-                            : "text-[#9CA3AF]"
+                            ? "text-warn-fg"
+                            : "text-fg-2"
                       }`}
                     >
                       {f.severity}
                     </span>
                   </div>
-                  <p className="text-[#D1D5DB]">{f.message}</p>
-                  {f.suggestion && <p className="text-[11px] text-[#6B7280]">{f.suggestion}</p>}
+                  <p className="text-fg-soft">{f.message}</p>
+                  {f.suggestion && <p className="text-[11px] text-fg-muted">{f.suggestion}</p>}
                 </div>
               ))}
             </div>
@@ -379,21 +379,21 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
 
         {/* Right column: Audit Score History + Profiles + IDE Export / Hooks */}
         <div className="space-y-4 lg:col-span-4">
-          <div className="rounded-xl border border-white/[0.08] bg-[#101216] p-4 space-y-3">
-            <h2 className="text-sm font-medium text-[#F4F5F7]">Geçmiş Denetim Puanları</h2>
+          <div className="rounded-xl border border-hairline bg-surface p-4 space-y-3">
+            <h2 className="text-sm font-medium text-fg">Geçmiş Denetim Puanları</h2>
             {history.length === 0 ? (
-              <p className="text-xs text-[#6B7280]">Henüz kayıtlı denetim yok.</p>
+              <p className="text-xs text-fg-muted">Henüz kayıtlı denetim yok.</p>
             ) : (
               <div className="space-y-2">
                 {history.slice(0, 6).map((h) => (
                   <div key={h.id} className="space-y-1 text-xs">
                     <div className="flex justify-between font-mono text-[11px] tabular-nums">
-                      <span className="truncate text-[#D1D5DB]">{h.project_name} ({h.mode})</span>
-                      <span className="text-[#38BDF8]">{h.score}/100</span>
+                      <span className="truncate text-fg-soft">{h.project_name} ({h.mode})</span>
+                      <span className="text-signal">{h.score}/100</span>
                     </div>
-                    <div className="h-1.5 w-full rounded bg-[#0B0C0F]">
+                    <div className="h-1.5 w-full rounded bg-sidebar">
                       <div
-                        className="h-1.5 rounded bg-[#38BDF8]"
+                        className="h-1.5 rounded bg-signal"
                         style={{ width: `${Math.max(4, h.score)}%` }}
                       />
                     </div>
@@ -403,10 +403,10 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
             )}
           </div>
 
-          <div className="rounded-xl border border-white/[0.08] bg-[#101216] p-4 space-y-3">
+          <div className="rounded-xl border border-hairline bg-surface p-4 space-y-3">
             <div className="flex items-center gap-2">
-              <Layers className="h-4 w-4 text-[#9CA3AF]" strokeWidth={1.5} />
-              <h2 className="text-sm font-medium text-[#F4F5F7]">Aktif Profil: {activeProfile}</h2>
+              <Layers className="h-4 w-4 text-fg-2" strokeWidth={1.5} />
+              <h2 className="text-sm font-medium text-fg">Aktif Profil: {activeProfile}</h2>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {Object.keys(profiles).map((pname) => (
@@ -416,8 +416,8 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
                   onClick={() => handleActivateProfile(pname)}
                   className={`rounded-md border px-2 py-1 font-mono text-[11px] transition-colors duration-100 ${
                     activeProfile === pname
-                      ? "border-[#22C55E]/40 bg-[#22C55E]/15 text-[#4ADE80]"
-                      : "border-white/[0.08] bg-[#0B0C0F] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                      ? "border-ok/40 bg-ok/15 text-ok-fg"
+                      : "border-hairline bg-sidebar text-fg-2 hover:text-fg"
                   }`}
                 >
                   {pname}
@@ -426,17 +426,17 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
             </div>
           </div>
 
-          <div className="rounded-xl border border-white/[0.08] bg-[#101216] p-4 space-y-3">
+          <div className="rounded-xl border border-hairline bg-surface p-4 space-y-3">
             <div className="flex items-center gap-2">
-              <GitBranch className="h-4 w-4 text-[#9CA3AF]" strokeWidth={1.5} />
-              <h2 className="text-sm font-medium text-[#F4F5F7]">IDE Export & Pre-Commit Hook</h2>
+              <GitBranch className="h-4 w-4 text-fg-2" strokeWidth={1.5} />
+              <h2 className="text-sm font-medium text-fg">IDE Export & Pre-Commit Hook</h2>
             </div>
             <div className="flex gap-2">
               <select
                 aria-label="Hedef IDE"
                 value={exportIde}
                 onChange={(e) => setExportIde(e.target.value as "cursor" | "claude" | "agents")}
-                className="rounded border border-white/[0.08] bg-[#0B0C0F] px-2 py-1.5 text-xs text-[#F4F5F7]"
+                className="rounded border border-hairline bg-sidebar px-2 py-1.5 text-xs text-fg"
               >
                 <option value="cursor">Cursor (.cursor/rules)</option>
                 <option value="claude">Claude Code</option>
@@ -445,29 +445,29 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
               <button
                 type="button"
                 onClick={handleIdeExport}
-                className="flex-1 rounded border border-white/[0.12] bg-[#171A20] px-2.5 py-1.5 text-xs text-[#F4F5F7] hover:bg-white/[0.1]"
+                className="flex-1 rounded border border-strong bg-elevated px-2.5 py-1.5 text-xs text-fg hover:bg-white/[0.1]"
               >
                 Dışa Aktar
               </button>
             </div>
-            <input
+            <input aria-label="Export hedef klasör (boş = üstteki yol)"
               value={exportDir}
               onChange={(e) => setExportDir(e.target.value)}
               placeholder="Export hedef klasör (boş = üstteki yol)"
-              className="w-full rounded border border-white/[0.08] bg-[#0B0C0F] px-2.5 py-1.5 font-mono text-[11px] text-[#F4F5F7]"
+              className="w-full rounded border border-hairline bg-sidebar px-2.5 py-1.5 font-mono text-[11px] text-fg"
             />
             <div className="flex gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => handleHook("install")}
-                className="flex-1 rounded border border-white/[0.12] bg-[#0B0C0F] py-1.5 text-xs text-[#4ADE80] hover:bg-white/[0.06]"
+                className="flex-1 rounded border border-strong bg-sidebar py-1.5 text-xs text-ok-fg hover:bg-white/[0.06]"
               >
                 Hook Kur
               </button>
               <button
                 type="button"
                 onClick={() => handleHook("uninstall")}
-                className="flex-1 rounded border border-white/[0.12] bg-[#0B0C0F] py-1.5 text-xs text-[#9CA3AF] hover:bg-white/[0.06]"
+                className="flex-1 rounded border border-strong bg-sidebar py-1.5 text-xs text-fg-2 hover:bg-white/[0.06]"
               >
                 Hook Kaldır
               </button>

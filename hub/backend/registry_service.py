@@ -13,15 +13,20 @@ Manages:
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
+import os
 import re
 import shutil
 import tempfile
+import time
 import uuid
 import zipfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+
+from installer_core import get_brain_dir
 
 from hub.backend.github_engine import (
     fetch_url_bytes,
@@ -235,13 +240,48 @@ def _sync_antigravity_if_installed(repo_root: Path, home_dir: Optional[Path] = N
 # ---------------------------------------------------------------------------
 
 
-class StagingManager:
-    """Holds downloaded/uploaded packages temporarily until user confirms after security scan."""
+def compute_tree_sha256(root: Path) -> str:
+    """Compute a deterministic SHA-256 digest over all files (path, size, bytes) in a directory."""
+    h = hashlib.sha256()
+    base = root.resolve()
+    for p in sorted(base.rglob("*")):
+        if p.is_symlink() or not p.is_file():
+            continue
+        rel = str(p.relative_to(base)).replace("\\", "/")
+        data = p.read_bytes()
+        h.update(rel.encode("utf-8"))
+        h.update(b"\x00")
+        h.update(str(len(data)).encode("ascii"))
+        h.update(b"\x00")
+        h.update(hashlib.sha256(data).digest())
+        h.update(b"\n")
+    return h.hexdigest()
 
-    def __init__(self, base_dir: Optional[Path] = None) -> None:
-        self.base_dir = base_dir or Path(tempfile.gettempdir()) / "aiskillset_hub_staging"
+
+class StagingManager:
+    """Holds downloaded/uploaded packages in a private user staging dir until verified commit."""
+
+    STALE_TTL_SECONDS = 1800  # 30 minutes
+
+    def __init__(self, base_dir: Optional[Path] = None, *, home_dir: Optional[Path] = None) -> None:
+        self.base_dir = base_dir or (get_brain_dir(home_dir) / "staging")
         self.base_dir.mkdir(parents=True, exist_ok=True)
+        if os.name != "nt":
+            try:
+                os.chmod(self.base_dir, 0o700)
+            except OSError:
+                pass
+        self._cleanup_stale_dirs()
         self._records: Dict[str, Dict[str, Any]] = {}
+
+    def _cleanup_stale_dirs(self) -> None:
+        now = time.time()
+        try:
+            for item in self.base_dir.iterdir():
+                if item.is_dir() and (now - item.stat().st_mtime) > self.STALE_TTL_SECONDS:
+                    shutil.rmtree(item, ignore_errors=True)
+        except OSError:
+            pass
 
     def stage_from_url(
         self,
@@ -263,12 +303,15 @@ class StagingManager:
             home_dir=home_dir,
         )
         scan = scan_package(stage_dir)
+        tree_hash = compute_tree_sha256(stage_dir)
         rec = {
             "stage_id": sid,
             "package_id": _sanitize_id(package_id),
             "package_type": package_type,
             "source_url": url,
             "stage_dir": str(stage_dir),
+            "tree_sha256": tree_hash,
+            "staged_at": time.time(),
             "download": dl_info,
             "security": scan,
         }
@@ -286,12 +329,15 @@ class StagingManager:
         stage_dir = self.base_dir / sid
         dl_info = stage_package_from_zip_bytes(zip_bytes, stage_dir)
         scan = scan_package(stage_dir)
+        tree_hash = compute_tree_sha256(stage_dir)
         rec = {
             "stage_id": sid,
             "package_id": _sanitize_id(package_id),
             "package_type": package_type,
             "source_url": "local-zip",
             "stage_dir": str(stage_dir),
+            "tree_sha256": tree_hash,
+            "staged_at": time.time(),
             "download": dl_info,
             "security": scan,
         }
@@ -306,6 +352,7 @@ class StagingManager:
         home_dir: Optional[Path] = None,
         override_id: Optional[str] = None,
         override_type: Optional[str] = None,
+        allow_high_risk: bool = False,
     ) -> Dict[str, Any]:
         rec = self._records.get(stage_id)
         if not rec:
@@ -313,6 +360,21 @@ class StagingManager:
         stage_dir = Path(rec["stage_dir"])
         if not stage_dir.exists():
             raise ValueError("Staged directory no longer exists; please re-scan.")
+
+        # SEC-03: Re-verify tree SHA-256 and enforce server-side scanner policy (fail-closed)
+        current_hash = compute_tree_sha256(stage_dir)
+        if current_hash != rec.get("tree_sha256"):
+            raise ValueError("Staged artifact hash mismatch (modified after security scan); installation blocked.")
+
+        counts = (rec.get("security") or {}).get("counts") or {}
+        if int(counts.get("critical", 0)) > 0:
+            raise ValueError(
+                f"Installation blocked by security policy: {counts['critical']} critical finding(s) detected."
+            )
+        if int(counts.get("high", 0)) > 0 and not allow_high_risk:
+            raise ValueError(
+                f"Installation blocked: {counts['high']} high-severity finding(s) require explicit allow_high_risk=True override."
+            )
 
         pkg_id = _sanitize_id(override_id or rec["package_id"])
         pkg_type = override_type or rec["package_type"]
@@ -326,6 +388,7 @@ class StagingManager:
             "package_id": pkg_id,
             "package_type": pkg_type,
             "installed_path": str(installed_path),
+            "tree_sha256": current_hash,
             "security_badge": rec["security"]["badge"],
         }
 
@@ -339,17 +402,27 @@ def _sanitize_id(raw: str) -> str:
 
 def _install_staged_files(stage_dir: Path, repo_root: Path, pkg_id: str, pkg_type: str) -> Path:
     if pkg_type == "skill":
-        dest = (repo_root / "skills" / pkg_id).resolve()
-        if not dest.is_relative_to((repo_root / "skills").resolve()):
+        skills_root = (repo_root / "skills").resolve()
+        dest = (skills_root / pkg_id).resolve()
+        if not dest.is_relative_to(skills_root):
             raise ValueError("Invalid skill target path.")
+        backup_dir: Optional[Path] = None
         if dest.exists():
-            shutil.rmtree(dest)
-        shutil.copytree(stage_dir, dest)
-        # Ensure SKILL.md exists at root if a single .md was uploaded
-        if not (dest / "SKILL.md").exists():
-            mds = list(dest.glob("*.md"))
-            if mds:
-                shutil.copy2(mds[0], dest / "SKILL.md")
+            backup_dir = skills_root / f".{pkg_id}.bak-{uuid.uuid4().hex[:6]}"
+            shutil.move(str(dest), str(backup_dir))
+        try:
+            shutil.copytree(stage_dir, dest)
+            if not (dest / "SKILL.md").exists():
+                mds = list(dest.glob("*.md"))
+                if mds:
+                    shutil.copy2(mds[0], dest / "SKILL.md")
+        except Exception:
+            shutil.rmtree(dest, ignore_errors=True)
+            if backup_dir and backup_dir.exists():
+                shutil.move(str(backup_dir), str(dest))
+            raise
+        if backup_dir and backup_dir.exists():
+            shutil.rmtree(backup_dir, ignore_errors=True)
         return dest
 
     if pkg_type == "workflow":

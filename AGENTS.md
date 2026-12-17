@@ -31,3 +31,43 @@ Keep context lean. Never load all 38 skills at once; activate only the skills ma
 - **Multi-Language Audits**: `tools/audit_runner.py` (JSON / Markdown / SARIF, `--changed-only` / `--diff`, `.engram.json`, `# engram-ignore`) + 12 specialized static auditors
 - **Persistent Memory & MCP**: `memory/memory_cli.py` & `memory/mcp_server.py` (SQLite + Hybrid FTS5/Semantic + `memory_links` + `audit_runs`)
 - **Profiles & Workflows**: `profiles/*.json` (9 curated profiles) & `workflows/*.md` (11 slash workflows)
+
+## Active Profile (`all`)
+- `accessibility-a11y`
+- `ai-ml-engineering`
+- `api-docs-openapi`
+- `backend-architect`
+- `cloud-linux-networking`
+- `cpp-modern-systems`
+- `csharp-dotnet-craft`
+- `data-engineering-etl`
+- `database-migrations`
+- `debugger-rootcause`
+- `desktop-app-craft`
+- `devops-infra`
+- `embedded-iot-basics`
+- `frontend-craft`
+- `fullstack-integrator`
+- `game-dev-graphics`
+- `git-release-engineering`
+- `go-concurrency-craft`
+- `humanizer-copy`
+- `i18n-localization`
+- `llm-rag-agent-builder`
+- `memory-curator`
+- `mobile-crossplatform`
+- `observability-sre`
+- `performance-optimizer`
+- `php-modern-backend`
+- `python-systems-craft`
+- `qa-code-reviewer`
+- `refactoring-clean-code`
+- `rust-systems-craft`
+- `security-auditor`
+- `seo-growth`
+- `software-architecture-adr`
+- `sql-database-architect`
+- `tech-writing-docs`
+- `testing-strategy`
+- `typescript-node-craft`
+- `ui-motion-microinteractions`

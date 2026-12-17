@@ -2,7 +2,7 @@
 
 Local-first hub for **AI agent skills (`SKILL.md`)**, **persistent SQLite FTS5 memory (Model Context Protocol / MCP)**, **multi-agent workflow orchestration**, and **zero-git GitHub installs** — built for [Antigravity](https://github.com/ahmetyigitsarikaya/engram-hub) with pre-install static security scanning.
 
-[![Version](https://img.shields.io/badge/version-v2.0.0-111317?style=flat-square&labelColor=08090B)](https://github.com/ahmetyigitsarikaya/engram-hub/releases/tag/v2.0.0)
+[![Version](https://img.shields.io/badge/version-v2.2.0-111317?style=flat-square&labelColor=08090B)](https://github.com/ahmetyigitsarikaya/engram-hub/releases/tag/v2.2.0)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22C55E?style=flat-square&labelColor=08090B)](./LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-38BDF8?style=flat-square&labelColor=08090B)](./requirements.txt)
 [![MCP 2025-03-26](https://img.shields.io/badge/MCP-2025--03--26%20stdio-F4F5F7?style=flat-square&labelColor=08090B)](./memory/mcp_server.py)
@@ -31,12 +31,12 @@ flowchart LR
     Agent["Antigravity / AI Coding Agent"]
     Rules["AGENTS.md & GEMINI.md\n(Routing + Core Laws)"]
     Orch["orchestrator/\nMASTER_ORCHESTRATOR & SUBAGENT_PROTOCOL"]
-    Skills["skills/* (16 SKILL.md)\nworkflows/* (5 Slash Flows)"]
-    MCP["memory/mcp_server.py\n(Stdio JSON-RPC 2.0)"]
-    Brain[("~/.agent-brain/brain.db\nSQLite + FTS5 + memory_links")]
+    Skills["skills/* (38 SKILL.md)\nworkflows/* (11 Slash Flows)"]
+    MCP["memory/mcp_server.py\n(Stdio JSON-RPC 2.0 · 13 Tools)"]
+    Brain[("~/.agent-brain/brain.db\nSQLite WAL + FTS5 + Hybrid Search")]
     Hub["hub.py -> FastAPI (127.0.0.1)\n+ Pre-built React/Vite UI"]
     Gate["hub/backend/security_scanner.py\n+ github_engine.py (Zero-Git)"]
-    Reg["registry/catalog.json\n(35 Packages + 4 Bundles)"]
+    Reg["registry/catalog.json\n(76 Packages + 10 Bundles)"]
 
     Agent --> Rules
     Agent --> Orch
@@ -53,13 +53,7 @@ flowchart LR
 
 ## Quick Start
 
-### Option A — Clone with Git
-```bash
-git clone https://github.com/ahmetyigitsarikaya/engram-hub.git
-cd engram-hub
-```
-
-### Option A — Install from PyPI (One Command)
+### Option A — Install from PyPI (Recommended, One Command)
 ```bash
 pipx install engram-hub
 # or: pip install engram-hub
@@ -68,7 +62,13 @@ engram-hub install --yes
 engram-hub hub
 ```
 
-### Option B — Zero-Git (Download Release ZIP)
+### Option B — Clone with Git
+```bash
+git clone https://github.com/ahmetyigitsarikaya/engram-hub.git
+cd engram-hub
+```
+
+### Option C — Zero-Git (Download Release ZIP)
 1. Download the latest `Source code (zip)` from [Releases](https://github.com/ahmetyigitsarikaya/engram-hub/releases).
 2. Extract it anywhere on disk and open a terminal inside the folder.
 
@@ -117,7 +117,7 @@ python engram_cli.py export-ide --ide cursor --profile all # Export rules for Cu
 ```text
 engram-hub/
 ├── AGENTS.md                       # Compact global rules & two-layer routing pointer
-├── VERSION                         # Semantic version (2.1.1)
+├── VERSION                         # Semantic version (2.2.0)
 ├── pyproject.toml                  # PEP 621 PyPI package & `engram-hub` CLI entrypoint
 ├── engram_cli.py                   # Unified CLI (scan, audit, recommend, profile, brain, hub, hook, export-ide)
 ├── installer_core.py               # Pure-Python install, update, profile, doctor & uninstall engine

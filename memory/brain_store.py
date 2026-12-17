@@ -82,6 +82,61 @@ def _cosine_similarity(v1: Counter, v2: Counter) -> float:
     return dot / (n1 * n2)
 
 
+SCHEMA_USER_VERSION = 2
+MAX_TITLE_LEN = 240
+MAX_PROJECT_LEN = 120
+MAX_SUMMARY_LEN = 2000
+MAX_CONTENT_LEN = 120_000
+MAX_CODE_LEN = 120_000
+MAX_TAGS_COUNT = 32
+MAX_SOURCE_FILES_COUNT = 64
+
+_WRITE_SECRET_PATTERNS: Tuple[Tuple[re.Pattern, str], ...] = (
+    (re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----"), "<REDACTED_PRIVATE_KEY>"),
+    (re.compile(r"\b(sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16})\b"), "<REDACTED_SECRET>"),
+)
+
+
+def _redact_write_secrets(text: str) -> str:
+    if not text:
+        return text
+    cleaned = text
+    for pat, repl in _WRITE_SECRET_PATTERNS:
+        cleaned = pat.sub(repl, cleaned)
+    return cleaned
+
+
+def backup_sqlite_db(src_path: Union[str, Path], dst_path: Union[str, Path]) -> Dict[str, Any]:
+    """
+    WAL-safe online SQLite backup using sqlite3.Connection.backup() followed by
+    PRAGMA integrity_check on the destination file (DATA-01).
+    """
+    src = Path(src_path).expanduser().resolve()
+    dst = Path(dst_path).expanduser().resolve()
+    if not src.exists():
+        raise FileNotFoundError(f"Source SQLite DB not found: {src}")
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp_dst = dst.with_suffix(dst.suffix + ".tmp")
+    if tmp_dst.exists():
+        tmp_dst.unlink()
+
+    src_conn = sqlite3.connect(str(src), timeout=15.0)
+    dst_conn = sqlite3.connect(str(tmp_dst), timeout=15.0)
+    try:
+        src_conn.backup(dst_conn)
+        dst_conn.commit()
+        check = dst_conn.execute("PRAGMA integrity_check").fetchone()
+        integrity = str(check[0]) if check else "unknown"
+        if integrity.lower() != "ok":
+            raise RuntimeError(f"SQLite backup failed integrity_check: {integrity}")
+    finally:
+        dst_conn.close()
+        src_conn.close()
+
+    os.replace(tmp_dst, dst)
+    return {"ok": True, "backup_path": str(dst), "integrity": "ok"}
+
+
 VALID_CATEGORIES = (
     "frontend_pattern",
     "backend_module",
@@ -283,6 +338,17 @@ class BrainStore:
                     ON audit_runs(project_name, created_at DESC);
                 """
             )
+            # DATA-02: Track schema version via PRAGMA user_version
+            cur_ver = int(conn.execute("PRAGMA user_version").fetchone()[0])
+            if cur_ver < SCHEMA_USER_VERSION:
+                conn.execute(f"PRAGMA user_version = {SCHEMA_USER_VERSION}")
+
+    def schema_version(self) -> int:
+        with self._connect() as conn:
+            return int(conn.execute("PRAGMA user_version").fetchone()[0])
+
+    def backup_db(self, dest_path: Union[str, Path]) -> Dict[str, Any]:
+        return backup_sqlite_db(self.db_path, dest_path)
 
     def _sync_fts(self, conn: sqlite3.Connection, row: Dict[str, Any]) -> None:
         mid = row["id"]
@@ -378,14 +444,32 @@ class BrainStore:
         tags: Optional[Union[str, Sequence[str]]] = None,
         source_files: Optional[Union[str, Sequence[str]]] = None,
         deduplicate: bool = True,
+        redact_secrets: bool = True,
     ) -> Dict[str, Any]:
         project_clean = project_name.strip()
         title_clean = title.strip()
         if not project_clean or not title_clean:
             raise ValueError("Both 'project_name' and 'title' are required.")
+        # DATA-08: Consistent input bounds across CLI, REST, and MCP
+        if len(project_clean) > MAX_PROJECT_LEN:
+            raise ValueError(f"'project_name' exceeds maximum length ({MAX_PROJECT_LEN}).")
+        if len(title_clean) > MAX_TITLE_LEN:
+            raise ValueError(f"'title' exceeds maximum length ({MAX_TITLE_LEN}).")
+        if len(summary) > MAX_SUMMARY_LEN:
+            raise ValueError(f"'summary' exceeds maximum length ({MAX_SUMMARY_LEN}).")
+        if len(content) > MAX_CONTENT_LEN:
+            raise ValueError(f"'content' exceeds maximum length ({MAX_CONTENT_LEN}).")
+        if len(code_snippet) > MAX_CODE_LEN:
+            raise ValueError(f"'code_snippet' exceeds maximum length ({MAX_CODE_LEN}).")
+
+        if redact_secrets:
+            summary = _redact_write_secrets(summary)
+            content = _redact_write_secrets(content)
+            code_snippet = _redact_write_secrets(code_snippet)
+
         cat = self._validate_category(category)
-        tag_list = normalize_list(tags)
-        file_list = normalize_list(source_files)
+        tag_list = normalize_list(tags)[:MAX_TAGS_COUNT]
+        file_list = normalize_list(source_files)[:MAX_SOURCE_FILES_COUNT]
         norm_proj = normalize_text(project_clean)
         norm_title = normalize_text(title_clean)
         now = utc_now_iso()
@@ -1006,42 +1090,122 @@ class BrainStore:
         return payload
 
     def import_json(self, source: Union[str, Path, Dict[str, Any]]) -> Dict[str, int]:
+        """Validate entire JSON payload upfront and apply atomically (DATA-03)."""
         if isinstance(source, dict):
             payload = source
         else:
             payload = json.loads(Path(source).expanduser().resolve().read_text(encoding="utf-8"))
 
+        if not isinstance(payload, dict):
+            raise ValueError("Import payload must be a JSON object.")
+        sv = payload.get("schema_version", 1)
+        if sv not in (1, 2):
+            raise ValueError(f"Unsupported import schema_version: {sv}")
+
+        memories_in = payload.get("memories", [])
+        links_in = payload.get("links", [])
+        if not isinstance(memories_in, list) or not isinstance(links_in, list):
+            raise ValueError("'memories' and 'links' must be lists.")
+
+        # Pre-validate ALL records before mutating live database (all-or-nothing)
+        validated_mems: List[Dict[str, Any]] = []
+        for idx, m in enumerate(memories_in):
+            if not isinstance(m, dict):
+                raise ValueError(f"Memory entry #{idx} must be an object.")
+            proj = str(m.get("project_name") or "").strip()
+            ttl = str(m.get("title") or "").strip()
+            if not proj or not ttl:
+                raise ValueError(f"Memory entry #{idx} missing required 'project_name' or 'title'.")
+            cat = self._validate_category(str(m.get("category") or ""))
+            validated_mems.append({
+                "old_id": m.get("id"),
+                "project_name": proj,
+                "title": ttl,
+                "category": cat,
+                "summary": str(m.get("summary") or ""),
+                "content": str(m.get("content") or ""),
+                "code_snippet": str(m.get("code_snippet") or ""),
+                "tags": normalize_list(m.get("tags", []))[:MAX_TAGS_COUNT],
+                "source_files": normalize_list(m.get("source_files", []))[:MAX_SOURCE_FILES_COUNT],
+            })
+
+        for idx, lk in enumerate(links_in):
+            if not isinstance(lk, dict) or "source_id" not in lk or "target_id" not in lk:
+                raise ValueError(f"Link entry #{idx} missing 'source_id' or 'target_id'.")
+            rel = str(lk.get("relation", "related_to")).strip().lower()
+            if rel not in VALID_RELATIONS:
+                raise ValueError(f"Link entry #{idx} has invalid relation '{rel}'.")
+
         id_map: Dict[int, int] = {}
         created = 0
         updated = 0
         links_imported = 0
+        now = utc_now_iso()
 
-        for m in payload.get("memories", []):
-            old_id = m.get("id")
-            res = self.save_memory(
-                project_name=m["project_name"],
-                title=m["title"],
-                category=m["category"],
-                summary=m.get("summary", ""),
-                content=m.get("content", ""),
-                code_snippet=m.get("code_snippet", ""),
-                tags=m.get("tags", []),
-                source_files=m.get("source_files", []),
-                deduplicate=True,
-            )
-            if res["action"] == "created":
-                created += 1
-            else:
-                updated += 1
-            if old_id is not None:
-                id_map[int(old_id)] = int(res["memory"]["id"])
+        with self._connect() as conn:
+            for m in validated_mems:
+                norm_proj = normalize_text(m["project_name"])
+                norm_title = normalize_text(m["title"])
+                summary = _redact_write_secrets(m["summary"])
+                content = _redact_write_secrets(m["content"])
+                code_snip = _redact_write_secrets(m["code_snippet"])
+                dup = self._find_duplicate(conn, norm_proj, norm_title, m["category"], summary)
+                if dup is not None:
+                    merged_tags = _dedupe_str_list(normalize_list(dup["tags"]) + m["tags"])
+                    merged_files = _dedupe_str_list(normalize_list(dup["source_files"]) + m["source_files"])
+                    conn.execute(
+                        """
+                        UPDATE memories
+                        SET title = ?, category = ?, tags = ?, summary = ?, content = ?,
+                            code_snippet = ?, source_files = ?, updated_at = ?, normalized_title = ?
+                        WHERE id = ?
+                        """,
+                        (
+                            m["title"], m["category"], json.dumps(merged_tags, ensure_ascii=False),
+                            summary or dup["summary"], content or dup["content"],
+                            code_snip if code_snip.strip() else dup["code_snippet"],
+                            json.dumps(merged_files, ensure_ascii=False), now, norm_title, dup["id"],
+                        ),
+                    )
+                    row = conn.execute("SELECT * FROM memories WHERE id = ?", (dup["id"],)).fetchone()
+                    new_id = int(dup["id"])
+                    updated += 1
+                else:
+                    cur = conn.execute(
+                        """
+                        INSERT INTO memories (
+                            project_name, title, category, tags, summary, content,
+                            code_snippet, source_files, usage_count, created_at, updated_at,
+                            normalized_project, normalized_title
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)
+                        """,
+                        (
+                            m["project_name"], m["title"], m["category"],
+                            json.dumps(m["tags"], ensure_ascii=False), summary, content, code_snip,
+                            json.dumps(m["source_files"], ensure_ascii=False), now, now, norm_proj, norm_title,
+                        ),
+                    )
+                    new_id = int(cur.lastrowid)
+                    row = conn.execute("SELECT * FROM memories WHERE id = ?", (new_id,)).fetchone()
+                    created += 1
+                self._sync_fts(conn, self._row_to_dict(row, include_content=True))
+                if m["old_id"] is not None:
+                    id_map[int(m["old_id"])] = new_id
 
-        for lk in payload.get("links", []):
-            src = id_map.get(int(lk["source_id"]))
-            dst = id_map.get(int(lk["target_id"]))
-            if src and dst and src != dst:
-                self.link_memories(src, dst, lk.get("relation", "related_to"), lk.get("note", ""))
-                links_imported += 1
+            for lk in links_in:
+                src = id_map.get(int(lk["source_id"]))
+                dst = id_map.get(int(lk["target_id"]))
+                if src and dst and src != dst:
+                    rel = str(lk.get("relation", "related_to")).strip().lower()
+                    conn.execute(
+                        """
+                        INSERT INTO memory_links (source_id, target_id, relation, note, created_at)
+                        VALUES (?, ?, ?, ?, ?)
+                        ON CONFLICT(source_id, target_id, relation) DO UPDATE SET note = excluded.note
+                        """,
+                        (src, dst, rel, str(lk.get("note") or "").strip(), now),
+                    )
+                    links_imported += 1
 
         return {
             "created": created,

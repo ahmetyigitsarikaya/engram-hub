@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Activity,
   BookOpen,
   Brain,
   CheckCircle2,
   Loader2,
+  Menu,
   Search,
   Settings,
   ShieldCheck,
@@ -47,6 +48,9 @@ export default function App() {
   const [section, setSection] = useState<NavSection>("overview");
   const [sectionPayload, setSectionPayload] = useState<string | undefined>(undefined);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
+  const mainRef = useRef<HTMLElement | null>(null);
+  const firstRender = useRef(true);
 
   const [overview, setOverview] = useState<OverviewData | null>(null);
   const [doctor, setDoctor] = useState<DoctorReport | null>(null);
@@ -98,11 +102,21 @@ export default function App() {
   }, [refreshCore]);
 
   useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    mainRef.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0 });
+  }, [section]);
+
+  useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPaletteOpen((v) => !v);
       }
+      if (e.key === "Escape") setNavOpen(false);
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -144,34 +158,80 @@ export default function App() {
   function navigateTo(target: NavSection, payload?: string) {
     setSection(target);
     setSectionPayload(payload);
+    setNavOpen(false);
   }
 
+  const sectionLabel = NAV_ITEMS.find((n) => n.id === section)?.label ?? "";
+
   return (
-    <div className="flex min-h-screen bg-[#08090B] text-[#F4F5F7]">
-      {/* Quiet Chrome Fixed Sidebar */}
-      <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-white/[0.08] bg-[#0B0C0F] px-3 py-4">
+    <div className="flex min-h-screen bg-canvas text-fg">
+      <a href="#main" className="skip-link">
+        İçeriğe geç
+      </a>
+
+      {/* Mobile top bar */}
+      <header className="fixed inset-x-0 top-0 z-30 flex h-12 items-center gap-3 border-b border-hairline bg-sidebar px-3 lg:hidden">
+        <button
+          type="button"
+          aria-label="Menüyü aç"
+          aria-expanded={navOpen}
+          aria-controls="primary-sidebar"
+          onClick={() => setNavOpen(true)}
+          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-hairline text-fg-soft hover:bg-white/[0.05]"
+        >
+          <Menu className="h-4 w-4" strokeWidth={1.5} />
+        </button>
+        <span className="text-sm font-medium tracking-tight">engram-hub</span>
+        <span className="truncate text-xs text-fg-2">{sectionLabel}</span>
+        <button
+          type="button"
+          aria-label="Komut paletini aç"
+          onClick={() => setPaletteOpen(true)}
+          className="ml-auto inline-flex h-9 w-9 items-center justify-center rounded-lg border border-hairline text-fg-soft hover:bg-white/[0.05]"
+        >
+          <Search className="h-4 w-4" strokeWidth={1.5} />
+        </button>
+      </header>
+
+      {navOpen && (
+        <button
+          type="button"
+          aria-label="Menüyü kapat"
+          tabIndex={-1}
+          onClick={() => setNavOpen(false)}
+          className="fixed inset-0 z-40 bg-black/60 lg:hidden"
+        />
+      )}
+
+      {/* Quiet Chrome Sidebar: fixed rail on lg+, off-canvas drawer below */}
+      <aside
+        id="primary-sidebar"
+        className={`fixed inset-y-0 left-0 z-50 flex w-60 shrink-0 flex-col border-r border-hairline bg-sidebar px-3 py-4 transition-transform duration-200 lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:translate-x-0 ${
+          navOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
         <div className="flex items-center justify-between px-2 pb-4">
           <div className="flex items-center gap-2">
-            <span className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-white/[0.14] bg-[#171A20] font-mono text-xs font-medium text-[#F4F5F7]">
+            <span className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-strong bg-elevated font-mono text-xs font-medium text-fg">
               E
             </span>
-            <span className="text-sm font-medium tracking-tight text-[#F4F5F7]">engram-hub</span>
+            <span className="text-sm font-medium tracking-tight text-fg">engram-hub</span>
           </div>
-          <span className="font-mono text-[10px] text-[#6B7280] tabular-nums">
-            v{overview?.version ?? "1.0.0"}
+          <span className="font-mono text-[10px] text-fg-muted tabular-nums">
+            {overview ? `v${overview.version}` : "v…"}
           </span>
         </div>
 
         <button
           type="button"
           onClick={() => setPaletteOpen(true)}
-          className="mb-4 flex w-full items-center justify-between rounded-lg border border-white/[0.08] bg-[#101216] px-2.5 py-2 text-xs text-[#9CA3AF] hover:border-white/[0.16] hover:text-[#F4F5F7] transition-colors duration-150"
+          className="mb-4 flex w-full items-center justify-between rounded-lg border border-hairline bg-surface px-2.5 py-2 text-xs text-fg-2 hover:border-strong hover:text-fg transition-colors duration-150"
         >
           <span className="flex items-center gap-2">
             <Search className="h-3.5 w-3.5" strokeWidth={1.5} />
             Hızlı ara...
           </span>
-          <kbd className="rounded border border-white/[0.1] bg-[#08090B] px-1.5 py-0.5 font-mono text-[10px] text-[#6B7280]">
+          <kbd className="rounded border border-hairline bg-canvas px-1.5 py-0.5 font-mono text-[10px] text-fg-muted">
             Ctrl K
           </kbd>
         </button>
@@ -184,15 +244,16 @@ export default function App() {
               <button
                 key={item.id}
                 type="button"
+                aria-current={active ? "page" : undefined}
                 onClick={() => navigateTo(item.id)}
                 className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors duration-100 ${
                   active
-                    ? "bg-[#171A20] text-[#F4F5F7] border border-white/[0.08]"
-                    : "text-[#9CA3AF] border border-transparent hover:bg-white/[0.04] hover:text-[#F4F5F7]"
+                    ? "bg-elevated text-fg border border-hairline"
+                    : "text-fg-2 border border-transparent hover:bg-white/[0.04] hover:text-fg"
                 }`}
               >
                 <Icon
-                  className={`h-4 w-4 ${active ? "text-[#38BDF8]" : "text-[#6B7280]"}`}
+                  className={`h-4 w-4 ${active ? "text-signal" : "text-fg-muted"}`}
                   strokeWidth={1.5}
                 />
                 <span>{item.label}</span>
@@ -201,17 +262,22 @@ export default function App() {
           })}
         </nav>
 
-        <div className="mt-4 border-t border-white/[0.06] pt-3 px-2 text-[11px] text-[#6B7280] flex items-center justify-between">
+        <div className="mt-4 border-t border-soft pt-3 px-2 text-[11px] text-fg-muted flex items-center justify-between">
           <span>127.0.0.1 yerel</span>
-          <span className="inline-flex items-center gap-1.5 font-mono text-[#4ADE80]">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#22C55E]" />
+          <span className="inline-flex items-center gap-1.5 font-mono text-ok-fg">
+            <span className="h-1.5 w-1.5 rounded-full bg-ok" />
             Kilitli
           </span>
         </div>
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 overflow-y-auto px-6 py-6 lg:px-8">
+      <main
+        id="main"
+        ref={mainRef}
+        tabIndex={-1}
+        className="min-w-0 flex-1 px-4 pb-8 pt-16 outline-none sm:px-6 lg:px-8 lg:pt-6"
+      >
         <div className="mx-auto max-w-[1440px]">
           {section === "overview" && (
             <OverviewView
@@ -273,36 +339,36 @@ export default function App() {
       {/* Bottom-Right Live Activity Drawer */}
       {activities.length > 0 && (
         <div
-          className="fixed bottom-4 right-4 z-40 w-80 space-y-2"
+          className="fixed bottom-4 right-4 z-40 w-[calc(100vw-2rem)] max-w-80 space-y-2"
           aria-live="polite"
           aria-label="Canlı işlem bildirimleri"
         >
           {activities.slice(0, 3).map((act) => (
             <div
               key={act.id}
-              className="flex items-start gap-2.5 rounded-xl border border-white/[0.1] bg-[#101216] p-3 text-xs"
+              className="flex items-start gap-2.5 rounded-xl border border-hairline bg-surface p-3 text-xs"
             >
               {act.status === "running" && (
-                <Loader2 className="h-4 w-4 animate-spin text-[#38BDF8] shrink-0 mt-0.5" strokeWidth={1.5} />
+                <Loader2 className="h-4 w-4 animate-spin text-signal shrink-0 mt-0.5" strokeWidth={1.5} />
               )}
               {act.status === "success" && (
-                <CheckCircle2 className="h-4 w-4 text-[#22C55E] shrink-0 mt-0.5" strokeWidth={1.5} />
+                <CheckCircle2 className="h-4 w-4 text-ok shrink-0 mt-0.5" strokeWidth={1.5} />
               )}
               {act.status === "error" && (
-                <XCircle className="h-4 w-4 text-[#EF4444] shrink-0 mt-0.5" strokeWidth={1.5} />
+                <XCircle className="h-4 w-4 text-danger shrink-0 mt-0.5" strokeWidth={1.5} />
               )}
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-[#F4F5F7] truncate">{act.title}</span>
-                  <span className="font-mono text-[10px] text-[#6B7280]">{act.timestamp}</span>
+                  <span className="font-medium text-fg truncate">{act.title}</span>
+                  <span className="font-mono text-[10px] text-fg-muted">{act.timestamp}</span>
                 </div>
-                {act.detail && <p className="mt-0.5 text-[#9CA3AF] break-words">{act.detail}</p>}
+                {act.detail && <p className="mt-0.5 text-fg-2 break-words">{act.detail}</p>}
               </div>
               <button
                 type="button"
                 aria-label="Bildirimi kapat"
                 onClick={() => setActivities((prev) => prev.filter((x) => x.id !== act.id))}
-                className="text-[#6B7280] hover:text-[#F4F5F7]"
+                className="text-fg-muted hover:text-fg"
               >
                 <X className="h-3.5 w-3.5" strokeWidth={1.5} />
               </button>

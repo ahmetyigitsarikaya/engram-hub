@@ -651,14 +651,16 @@ def update_installation(
     if dry_run or check_only:
         return plan
 
-    # Safe Brain DB backup before update (never delete/reset brain.db!)
+    # Safe Brain DB online backup before update (WAL-safe sqlite3.Connection.backup, DATA-01)
     brain_db = Path(state["brain_db_path"]).expanduser().resolve()
     db_backup_path = None
     if brain_db.exists():
         backups_dir = get_brain_dir(home_dir) / "backups"
         backups_dir.mkdir(parents=True, exist_ok=True)
         db_backup_path = backups_dir / f"brain.{timestamp_slug()}.db"
-        shutil.copy2(brain_db, db_backup_path)
+        from memory.brain_store import backup_sqlite_db
+
+        backup_sqlite_db(brain_db, db_backup_path)
 
     res = install_or_reconfigure(
         repo_root,

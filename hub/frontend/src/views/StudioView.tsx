@@ -175,9 +175,9 @@ export function StudioView({ repoRoot, onActivity }: Props) {
 
   return (
     <div className="space-y-6">
-      <div className="border-b border-white/[0.08] pb-5">
-        <h1 className="text-2xl font-medium tracking-tight text-[#F4F5F7]">Tools & MCP Studio</h1>
-        <p className="mt-1 text-sm text-[#9CA3AF]">
+      <div className="border-b border-hairline pb-5">
+        <h1 className="text-2xl font-medium tracking-tight text-fg">Tools & MCP Studio</h1>
+        <p className="mt-1 text-sm text-fg-2">
           Canlı MCP stdio test alanı, mcp_config.json yönetimi ve görsel proje tarayıcı / denetleyici
         </p>
       </div>
@@ -185,31 +185,31 @@ export function StudioView({ repoRoot, onActivity }: Props) {
       {/* Top row: MCP Servers + Live Playground */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Configured MCP Servers */}
-        <div className="rounded-xl border border-white/[0.08] bg-[#101216] p-5 space-y-4 lg:col-span-5">
+        <div className="rounded-xl border border-hairline bg-surface p-5 space-y-4 lg:col-span-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Server className="h-4 w-4 text-[#9CA3AF]" strokeWidth={1.5} />
-              <h2 className="text-sm font-medium text-[#F4F5F7]">MCP Sunucuları</h2>
+              <Server className="h-4 w-4 text-fg-2" strokeWidth={1.5} />
+              <h2 className="text-sm font-medium text-fg">MCP Sunucuları</h2>
             </div>
-            <span className="font-mono text-[11px] text-[#6B7280] tabular-nums">{serverKeys.length} kayıtlı</span>
+            <span className="font-mono text-[11px] text-fg-muted tabular-nums">{serverKeys.length} kayıtlı</span>
           </div>
 
-          <p className="truncate font-mono text-[11px] text-[#6B7280]" title={mcpPath}>
+          <p className="truncate font-mono text-[11px] text-fg-muted" title={mcpPath}>
             {mcpPath}
           </p>
 
           <div className="space-y-2">
             {serverKeys.length === 0 ? (
-              <p className="text-xs text-[#6B7280]">Henüz kayıtlı MCP sunucusu yok.</p>
+              <p className="text-xs text-fg-muted">Henüz kayıtlı MCP sunucusu yok.</p>
             ) : (
               serverKeys.map((id) => (
                 <div
                   key={id}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#0B0C0F] px-3 py-2.5"
+                  className="flex items-center justify-between gap-2 rounded-lg border border-hairline bg-sidebar px-3 py-2.5"
                 >
                   <div className="min-w-0">
-                    <div className="font-mono text-xs font-medium text-[#F4F5F7]">{id}</div>
-                    <div className="truncate font-mono text-[11px] text-[#6B7280]">
+                    <div className="font-mono text-xs font-medium text-fg">{id}</div>
+                    <div className="truncate font-mono text-[11px] text-fg-muted">
                       {servers[id].command} {(servers[id].args || []).join(" ")}
                     </div>
                   </div>
@@ -217,7 +217,7 @@ export function StudioView({ repoRoot, onActivity }: Props) {
                     type="button"
                     onClick={() => handleDeleteMcp(id)}
                     aria-label={`${id} sil`}
-                    className="rounded p-1.5 text-[#6B7280] hover:bg-[#EF4444]/15 hover:text-[#F87171]"
+                    className="rounded p-1.5 text-fg-muted hover:bg-danger/15 hover:text-danger-fg"
                   >
                     <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
                   </button>
@@ -226,33 +226,33 @@ export function StudioView({ repoRoot, onActivity }: Props) {
             )}
           </div>
 
-          <div className="border-t border-white/[0.08] pt-3 space-y-2">
-            <p className="text-xs font-medium text-[#9CA3AF]">Yeni Stdio MCP Ekle</p>
+          <div className="border-t border-hairline pt-3 space-y-2">
+            <p className="text-xs font-medium text-fg-2">Yeni Stdio MCP Ekle</p>
             <div className="grid grid-cols-2 gap-2">
-              <input
+              <input aria-label="ID (örn. my-mcp)"
                 value={newMcpId}
                 onChange={(e) => setNewMcpId(e.target.value)}
                 placeholder="ID (örn. my-mcp)"
-                className="rounded-lg border border-white/[0.08] bg-[#0B0C0F] px-2.5 py-1.5 text-xs text-[#F4F5F7]"
+                className="rounded-lg border border-hairline bg-sidebar px-2.5 py-1.5 text-xs text-fg"
               />
-              <input
+              <input aria-label="Komut (python / npx)"
                 value={newMcpCmd}
                 onChange={(e) => setNewMcpCmd(e.target.value)}
                 placeholder="Komut (python / npx)"
-                className="rounded-lg border border-white/[0.08] bg-[#0B0C0F] px-2.5 py-1.5 text-xs text-[#F4F5F7]"
+                className="rounded-lg border border-hairline bg-sidebar px-2.5 py-1.5 text-xs text-fg"
               />
             </div>
             <div className="flex gap-2">
-              <input
+              <input aria-label="Argümanlar (boşlukla ayrılmış)"
                 value={newMcpArgs}
                 onChange={(e) => setNewMcpArgs(e.target.value)}
                 placeholder="Argümanlar (boşlukla ayrılmış)"
-                className="flex-1 rounded-lg border border-white/[0.08] bg-[#0B0C0F] px-2.5 py-1.5 text-xs text-[#F4F5F7]"
+                className="flex-1 rounded-lg border border-hairline bg-sidebar px-2.5 py-1.5 text-xs text-fg"
               />
               <button
                 type="button"
                 onClick={handleAddMcp}
-                className="inline-flex items-center gap-1 rounded-lg border border-white/[0.12] bg-[#171A20] px-3 py-1.5 text-xs text-[#F4F5F7] hover:bg-white/[0.1]"
+                className="inline-flex items-center gap-1 rounded-lg border border-strong bg-elevated px-3 py-1.5 text-xs text-fg hover:bg-white/[0.1]"
               >
                 <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
                 Ekle
@@ -262,13 +262,13 @@ export function StudioView({ repoRoot, onActivity }: Props) {
         </div>
 
         {/* Live MCP Playground */}
-        <div className="rounded-xl border border-white/[0.08] bg-[#101216] p-5 space-y-4 lg:col-span-7">
+        <div className="rounded-xl border border-hairline bg-surface p-5 space-y-4 lg:col-span-7">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-medium text-[#F4F5F7]">Canlı MCP Playground</h2>
+            <h2 className="text-sm font-medium text-fg">Canlı MCP Playground</h2>
             {playOutput && (
               <span
                 className={`font-mono text-xs tabular-nums ${
-                  playOutput.ok ? "text-[#4ADE80]" : "text-[#F87171]"
+                  playOutput.ok ? "text-ok-fg" : "text-danger-fg"
                 }`}
               >
                 {playOutput.ok ? "OK" : "ERROR"} · {playOutput.latency_ms} ms
@@ -281,7 +281,7 @@ export function StudioView({ repoRoot, onActivity }: Props) {
               aria-label="MCP sunucusu"
               value={selectedServer}
               onChange={(e) => setSelectedServer(e.target.value)}
-              className="rounded-lg border border-white/[0.08] bg-[#0B0C0F] px-3 py-2 text-xs text-[#F4F5F7]"
+              className="rounded-lg border border-hairline bg-sidebar px-3 py-2 text-xs text-fg"
             >
               {serverKeys.map((k) => (
                 <option key={k} value={k}>
@@ -294,7 +294,7 @@ export function StudioView({ repoRoot, onActivity }: Props) {
               aria-label="MCP JSON-RPC metodu"
               value={action}
               onChange={(e) => setAction(e.target.value as "initialize" | "tools/list" | "tools/call")}
-              className="rounded-lg border border-white/[0.08] bg-[#0B0C0F] px-3 py-2 font-mono text-xs text-[#F4F5F7]"
+              className="rounded-lg border border-hairline bg-sidebar px-3 py-2 font-mono text-xs text-fg"
             >
               <option value="initialize">initialize</option>
               <option value="tools/list">tools/list</option>
@@ -305,7 +305,7 @@ export function StudioView({ repoRoot, onActivity }: Props) {
               type="button"
               disabled={playBusy || serverKeys.length === 0}
               onClick={runPlayground}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#F4F5F7] px-3.5 py-2 text-xs font-medium text-[#090A0C] hover:bg-white disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-fg px-3.5 py-2 text-xs font-medium text-recess hover:bg-white disabled:opacity-50"
             >
               <Play className="h-3.5 w-3.5" strokeWidth={1.5} />
               {playBusy ? "Çalışıyor..." : "İsteği Gönder"}
@@ -314,22 +314,23 @@ export function StudioView({ repoRoot, onActivity }: Props) {
 
           {action === "tools/call" && (
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <input
+              <input aria-label="Araç adı (örn. search_memory)"
                 value={toolName}
                 onChange={(e) => setToolName(e.target.value)}
                 placeholder="Araç adı (örn. search_memory)"
-                className="rounded-lg border border-white/[0.08] bg-[#0B0C0F] px-3 py-2 font-mono text-xs text-[#F4F5F7]"
+                className="rounded-lg border border-hairline bg-sidebar px-3 py-2 font-mono text-xs text-fg"
               />
               <input
+                aria-label="Araç argümanları (JSON)"
                 value={argsJson}
                 onChange={(e) => setArgsJson(e.target.value)}
                 placeholder='{"query": "dark"}'
-                className="sm:col-span-2 rounded-lg border border-white/[0.08] bg-[#0B0C0F] px-3 py-2 font-mono text-xs text-[#F4F5F7]"
+                className="sm:col-span-2 rounded-lg border border-hairline bg-sidebar px-3 py-2 font-mono text-xs text-fg"
               />
             </div>
           )}
 
-          <pre className="h-64 overflow-auto rounded-lg border border-white/[0.06] bg-[#0B0C0F] p-3.5 font-mono text-[11px] leading-relaxed text-[#D1D5DB]">
+          <pre className="h-64 overflow-auto rounded-lg border border-soft bg-sidebar p-3.5 font-mono text-[11px] leading-relaxed text-fg-soft">
             {playOutput
               ? JSON.stringify(playOutput.response, null, 2)
               : "// Bir sunucu ve metod seçip 'İsteği Gönder' butonuna basın."}
@@ -338,24 +339,24 @@ export function StudioView({ repoRoot, onActivity }: Props) {
       </div>
 
       {/* Bottom row: Visual Tool Runner (Project Scanner & Frontend Auditor) */}
-      <div className="rounded-xl border border-white/[0.08] bg-[#101216] p-5 space-y-4">
+      <div className="rounded-xl border border-hairline bg-surface p-5 space-y-4">
         <div className="flex items-center gap-2">
-          <Wrench className="h-4 w-4 text-[#9CA3AF]" strokeWidth={1.5} />
-          <h2 className="text-sm font-medium text-[#F4F5F7]">Görsel Araç Çalıştırıcı</h2>
+          <Wrench className="h-4 w-4 text-fg-2" strokeWidth={1.5} />
+          <h2 className="text-sm font-medium text-fg">Görsel Araç Çalıştırıcı</h2>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <input
+          <input aria-label="Proje veya frontend klasör yolu (örn. C:\Users\...\my-app)"
             value={toolPath}
             onChange={(e) => setToolPath(e.target.value)}
             placeholder="Proje veya frontend klasör yolu (örn. C:\Users\...\my-app)"
-            className="flex-1 min-w-[260px] rounded-lg border border-white/[0.08] bg-[#0B0C0F] px-3 py-2 font-mono text-xs text-[#F4F5F7]"
+            className="flex-1 min-w-[260px] rounded-lg border border-hairline bg-sidebar px-3 py-2 font-mono text-xs text-fg"
           />
           <button
             type="button"
             disabled={toolBusy}
             onClick={runProjectScanner}
-            className="rounded-lg border border-white/[0.12] bg-[#171A20] px-3.5 py-2 text-xs font-medium text-[#F4F5F7] hover:bg-white/[0.1] disabled:opacity-50"
+            className="rounded-lg border border-strong bg-elevated px-3.5 py-2 text-xs font-medium text-fg hover:bg-white/[0.1] disabled:opacity-50"
           >
             Project Scanner Çalıştır
           </button>
@@ -363,70 +364,70 @@ export function StudioView({ repoRoot, onActivity }: Props) {
             type="button"
             disabled={toolBusy}
             onClick={runFrontendAuditor}
-            className="rounded-lg border border-white/[0.12] bg-[#171A20] px-3.5 py-2 text-xs font-medium text-[#38BDF8] hover:bg-white/[0.1] disabled:opacity-50"
+            className="rounded-lg border border-strong bg-elevated px-3.5 py-2 text-xs font-medium text-signal hover:bg-white/[0.1] disabled:opacity-50"
           >
             Frontend Auditor Çalıştır
           </button>
         </div>
 
         {scannerResult && (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-12 rounded-lg border border-white/[0.06] bg-[#0B0C0F] p-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-12 rounded-lg border border-soft bg-sidebar p-4">
             <div className="space-y-2 md:col-span-5 text-xs">
-              <div className="font-medium text-[#F4F5F7]">
+              <div className="font-medium text-fg">
                 {scannerResult.project_name} ({scannerResult.total_files} dosya)
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {scannerResult.tech_stack.map((t) => (
                   <span
                     key={t}
-                    className="rounded border border-white/[0.1] bg-[#171A20] px-2 py-0.5 font-mono text-[11px] text-[#D1D5DB]"
+                    className="rounded border border-hairline bg-elevated px-2 py-0.5 font-mono text-[11px] text-fg-soft"
                   >
                     {t}
                   </span>
                 ))}
               </div>
               <div className="pt-2">
-                <p className="text-[#6B7280] mb-1">Giriş noktaları</p>
-                <div className="font-mono text-[11px] text-[#9CA3AF] space-y-0.5">
+                <p className="text-fg-muted mb-1">Giriş noktaları</p>
+                <div className="font-mono text-[11px] text-fg-2 space-y-0.5">
                   {scannerResult.entrypoints.slice(0, 8).map((e) => (
                     <div key={e}>{e}</div>
                   ))}
                 </div>
               </div>
             </div>
-            <pre className="max-h-56 overflow-auto font-mono text-[11px] text-[#9CA3AF] md:col-span-7">
+            <pre className="max-h-56 overflow-auto font-mono text-[11px] text-fg-2 md:col-span-7">
               {scannerResult.tree.join("\n")}
             </pre>
           </div>
         )}
 
         {auditResult && (
-          <div className="space-y-3 rounded-lg border border-white/[0.06] bg-[#0B0C0F] p-4">
+          <div className="space-y-3 rounded-lg border border-soft bg-sidebar p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums">
-              <span className="text-[#F4F5F7]">
+              <span className="text-fg">
                 Taranan: {auditResult.files_scanned} dosya · Skor:{" "}
-                <strong className={auditResult.score >= 85 ? "text-[#4ADE80]" : "text-[#FBBF24]"}>
+                <strong className={auditResult.score >= 85 ? "text-ok-fg" : "text-warn-fg"}>
                   {auditResult.score}/100
                 </strong>
               </span>
-              <span className="text-[#9CA3AF]">
+              <span className="text-fg-2">
                 critical={auditResult.counts.critical} · warning={auditResult.counts.warning} · info=
                 {auditResult.counts.info}
               </span>
             </div>
             {auditResult.findings.length === 0 ? (
-              <p className="text-xs text-[#4ADE80]">Hiçbir AI-slop, erişilebilirlik veya SEO ihlali bulunmadı.</p>
+              <p className="text-xs text-ok-fg">Hiçbir AI-slop, erişilebilirlik veya SEO ihlali bulunmadı.</p>
             ) : (
               <div className="max-h-56 overflow-y-auto space-y-2">
                 {auditResult.findings.map((f, i) => (
-                  <div key={`${f.file}-${f.line}-${i}`} className="rounded border border-white/[0.08] bg-[#101216] p-2.5 text-xs">
+                  <div key={`${f.file}-${f.line}-${i}`} className="rounded border border-hairline bg-surface p-2.5 text-xs">
                     <div className="flex justify-between font-mono text-[11px]">
-                      <span className="text-[#F4F5F7]">
+                      <span className="text-fg">
                         {f.rule} — {f.file}:{f.line}
                       </span>
-                      <span className="uppercase text-[#F59E0B]">{f.severity}</span>
+                      <span className="uppercase text-warn">{f.severity}</span>
                     </div>
-                    <p className="mt-1 text-[#9CA3AF]">{f.message}</p>
+                    <p className="mt-1 text-fg-2">{f.message}</p>
                   </div>
                 ))}
               </div>

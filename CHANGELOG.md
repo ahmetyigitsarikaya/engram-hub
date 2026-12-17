@@ -4,6 +4,30 @@ All notable changes to `engram-hub` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-12-17
+
+### Security (M0 — Hardened Install & Transport Trust Chain)
+- **Host-Scoped GitHub Credentials (`SEC-01`)**: `fetch_url_bytes()` now attaches `Authorization: Bearer` **only** to trusted GitHub hosts (`api.github.com`, `raw.githubusercontent.com`, `codeload.github.com`) and strips credentials on cross-origin redirects.
+- **External Secret Storage (`SEC-02`)**: Moved `github_token` out of tracked `config/hub_config.json` into `~/.agent-brain/secrets.json` (`0o600` on POSIX) with automatic migration from legacy configs.
+- **Fail-Closed Server-Side Scanner Gate (`SEC-03`)**: `StagingManager` binds every scan to a full directory tree SHA-256 hash; `commit_staged()` re-verifies the hash, hard-blocks `critical` findings, and requires explicit `allow_high_risk=True` for `high` findings.
+- **SSRF & Redirect Protection (`SEC-04`)**: Added `validate_remote_url()` enforcing HTTPS by default, blocking embedded URL credentials, resolving DNS to block loopback/private/link-local/metadata IPv4 & IPv6 ranges, and re-validating every redirect.
+- **Streaming Download & Archive Ceilings (`SEC-05`)**: Streamed remote downloads (50 MB cap) and ZIP uploads (64 KB chunks, HTTP 413), plus ZIP file-count (2,000), per-file size (10 MB), and nesting-depth (16) limits.
+- **Exact Origin Validation & CSP (`SEC-07`, `SEC-10`, `SEC-12`)**: Replaced prefix Origin matching with exact `urlparse` `(scheme, hostname)` validation (blocking `http://localhost.attacker.invalid`), added `Content-Security-Policy` and `Permissions-Policy`, and moved staging to private `~/.agent-brain/staging/`.
+
+### Data Integrity & MCP (M1 & M2)
+- **WAL-Safe Online SQLite Backups (`DATA-01`)**: Replaced `shutil.copy2()` in `github_engine.py` and `installer_core.py` with `sqlite3.Connection.backup()` verified via `PRAGMA integrity_check`.
+- **Versioned Migrations, Atomic Import & Input Bounds (`DATA-02`, `DATA-03`, `DATA-05`, `DATA-08`)**: Added `PRAGMA user_version` tracking, pre-validated all-or-nothing `import_json()`, write-time secret redaction, and consistent field length bounds in `BrainStore`.
+- **MCP Conformance & Path Scoping (`MCP-02`, `MCP-03`, `SEC-08`)**: Added strict JSON-RPC 2.0 envelope validation (`-32600`/`-32602`), MCP tool annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`), and sensitive directory blocking (`~/.ssh`, `~/.aws`, `/etc`).
+- **Hub UI Craft & WCAG 2.2 AA (`v2.1.4` bundled)**: Zero raw hex colors (Tailwind v4 `@theme`), 5.9:1 muted text contrast, mobile off-canvas drawer, full keyboard `CommandPalette`, accessible form labels across all 7 views, and streamlined Settings UI.
+- **Cross-Platform CI Matrix & Docs (`CI-01`, `DOC-01`, `DOC-02`)**: Added Ubuntu + Windows × Python 3.10/3.11/3.12 CI matrix, updated `README.md` diagram counts and `SECURITY.md` 2.x threat model.
+
+## [2.1.4] - 2026-12-17
+
+### Changed
+- **Hub UI Semantic Token Architecture (`hub/frontend/src/index.css`)**: Replaced all scattered raw hex colors across all 10 frontend `.tsx` files with Tailwind v4 `@theme` semantic design tokens and upgraded muted text contrast (`#6b7280` 3.8:1 -> `#8b93a1` 5.9:1, WCAG 2.2 AA).
+- **Responsive Mobile Shell & Keyboard Accessibility (`App.tsx`, `CommandPalette.tsx`)**: Added mobile off-canvas navigation drawer (`<1024px`), skip-to-content link, `aria-current="page"`, main focus management on route change, full `ArrowUp`/`ArrowDown`/`Enter`/`Esc` + `role="combobox"`/`listbox` keyboard navigation, and focus restoration on close.
+- **Accessible Form Controls & Empty-State Craft**: Bound explicit `<label htmlFor>` / `aria-label` attributes to all form controls across all 7 views, added an actionable Doctor empty-state CTA in `OverviewView`, and improved disabled button legibility in `SettingsView`.
+
 ## [2.1.3] - 2026-12-17
 
 ### Fixed

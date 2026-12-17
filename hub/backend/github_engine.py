@@ -17,17 +17,20 @@ Works with ZERO `git` installation using pure Python stdlib (`urllib`, `zipfile`
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import json
 import os
 import re
 import shutil
+import socket
+import sqlite3
 import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from installer_core import (
     get_brain_dir,
@@ -38,7 +41,16 @@ from installer_core import (
     write_json_clean,
 )
 
+MAX_DOWNLOAD_BYTES = 50 * 1024 * 1024        # 50 MB streaming download ceiling
 MAX_ZIP_UNCOMPRESSED_BYTES = 100 * 1024 * 1024  # 100 MB safety ceiling
+MAX_ZIP_FILE_COUNT = 2000                    # Max files extracted per archive
+MAX_SINGLE_FILE_BYTES = 10 * 1024 * 1024     # 10 MB per extracted file
+MAX_PATH_DEPTH = 16                          # Max nested folder depth
+TRUSTED_GITHUB_TOKEN_HOSTS: Set[str] = {
+    "api.github.com",
+    "raw.githubusercontent.com",
+    "codeload.github.com",
+}
 CORE_UPDATE_ENTRIES = (
     "VERSION",
     "AGENTS.md",
@@ -72,22 +84,63 @@ def get_hub_config_path(repo_root: Path) -> Path:
     return repo_root / "config" / "hub_config.json"
 
 
-def load_hub_config(repo_root: Path) -> Dict[str, Any]:
+def _get_secrets_path(home_dir: Optional[Path] = None) -> Path:
+    return get_brain_dir(home_dir) / "secrets.json"
+
+
+def _load_secrets(home_dir: Optional[Path] = None) -> Dict[str, Any]:
+    p = _get_secrets_path(home_dir)
+    return read_json_safe(p) if p.exists() else {}
+
+
+def _save_secrets(secrets_data: Dict[str, Any], home_dir: Optional[Path] = None) -> None:
+    p = _get_secrets_path(home_dir)
+    write_json_clean(p, secrets_data, create_backup=False)
+    if os.name != "nt":
+        try:
+            os.chmod(p, 0o600)
+        except OSError:
+            pass
+
+
+def load_hub_config(repo_root: Path, *, home_dir: Optional[Path] = None) -> Dict[str, Any]:
     cfg = dict(DEFAULT_HUB_CONFIG)
     p = get_hub_config_path(repo_root)
     if p.exists():
         stored = read_json_safe(p)
+        legacy_token = str(stored.get("github_token") or "").strip()
+        if legacy_token:
+            # Auto-migrate legacy repo token to external user-only secrets file
+            sec = _load_secrets(home_dir)
+            if not sec.get("github_token"):
+                sec["github_token"] = legacy_token
+                _save_secrets(sec, home_dir)
+            stored = dict(stored)
+            stored.pop("github_token", None)
+            write_json_clean(p, stored, create_backup=False)
         cfg.update(stored)
+    sec = _load_secrets(home_dir)
+    cfg["github_token"] = str(sec.get("github_token") or "")
     return cfg
 
 
-def save_hub_config(repo_root: Path, updates: Dict[str, Any]) -> Dict[str, Any]:
-    cfg = load_hub_config(repo_root)
+def save_hub_config(repo_root: Path, updates: Dict[str, Any], *, home_dir: Optional[Path] = None) -> Dict[str, Any]:
+    cfg = load_hub_config(repo_root, home_dir=home_dir)
     allowed = set(DEFAULT_HUB_CONFIG.keys())
     for k, v in updates.items():
         if k in allowed:
             cfg[k] = v
-    write_json_clean(get_hub_config_path(repo_root), cfg, create_backup=False)
+
+    # Never persist github_token inside tracked repo config/hub_config.json (SEC-02)
+    token_val = str(cfg.get("github_token") or "").strip()
+    if "github_token" in updates:
+        sec = _load_secrets(home_dir)
+        sec["github_token"] = token_val
+        _save_secrets(sec, home_dir)
+
+    repo_safe_cfg = {k: v for k, v in cfg.items() if k != "github_token"}
+    write_json_clean(get_hub_config_path(repo_root), repo_safe_cfg, create_backup=False)
+    cfg["github_token"] = token_val
     return cfg
 
 
@@ -104,13 +157,91 @@ def _save_http_cache(cache: Dict[str, Any], home_dir: Optional[Path] = None) -> 
     write_json_clean(_get_cache_path(home_dir), cache, create_backup=False)
 
 
-def _validate_http_url(url: str) -> str:
+def _is_forbidden_ip(ip_str: str) -> bool:
+    try:
+        ip = ipaddress.ip_address(ip_str.split("%", 1)[0])
+    except ValueError:
+        return True
+    return bool(
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_multicast
+        or ip.is_reserved
+        or ip.is_unspecified
+    )
+
+
+def validate_remote_url(
+    url: str,
+    *,
+    allow_local_hosts: Optional[Set[str]] = None,
+    require_https: bool = True,
+) -> str:
+    """Strictly validate remote HTTP(S) URLs against SSRF, credentials-in-URL, and private IPs."""
     parsed = urllib.parse.urlparse(url)
-    if parsed.scheme not in ("http", "https"):
+    host = (parsed.hostname or "").lower()
+    allowed_local = {h.lower() for h in (allow_local_hosts or set())}
+    is_explicit_local = host in allowed_local
+
+    if parsed.username or parsed.password:
+        raise ValueError("Credentials embedded in URL are not permitted.")
+    if not host:
+        raise ValueError(f"Invalid URL (missing hostname): {url}")
+    if require_https and not is_explicit_local:
+        if parsed.scheme != "https":
+            raise ValueError(f"Only HTTPS URLs are permitted (got '{parsed.scheme}'): {url}")
+    elif parsed.scheme not in ("http", "https"):
         raise ValueError(f"Unsupported URL scheme: {parsed.scheme}")
-    if not parsed.netloc:
-        raise ValueError(f"Invalid URL: {url}")
+
+    if not is_explicit_local:
+        # Block direct IP literals and resolved private/loopback/metadata addresses
+        try:
+            ipaddress.ip_address(host)
+            if _is_forbidden_ip(host):
+                raise ValueError(f"Blocked private/loopback/metadata IP destination: {host}")
+        except ValueError as ip_exc:
+            if "Blocked private" in str(ip_exc):
+                raise
+            try:
+                infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80), type=socket.SOCK_STREAM)
+            except OSError as dns_exc:
+                raise ValueError(f"Unable to resolve host '{host}': {dns_exc}") from dns_exc
+            for info in infos:
+                addr = info[4][0]
+                if _is_forbidden_ip(addr):
+                    raise ValueError(f"Blocked destination '{host}' resolving to private/internal IP {addr}")
     return url
+
+
+def _configured_local_hosts(cfg: Optional[Dict[str, Any]]) -> Set[str]:
+    hosts: Set[str] = set()
+    if not cfg:
+        return hosts
+    for key in ("api_base", "raw_base"):
+        val = str(cfg.get(key) or "")
+        if val:
+            h = (urllib.parse.urlparse(val).hostname or "").lower()
+            if h in ("127.0.0.1", "localhost", "::1"):
+                hosts.add(h)
+    return hosts
+
+
+class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def __init__(self, *, token_hosts: Set[str], allow_local_hosts: Set[str]) -> None:
+        self._token_hosts = token_hosts
+        self._allow_local_hosts = allow_local_hosts
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        resolved = urllib.parse.urljoin(req.full_url, newurl)
+        validate_remote_url(resolved, allow_local_hosts=self._allow_local_hosts, require_https=True)
+        new_req = super().redirect_request(req, fp, code, msg, headers, resolved)
+        if new_req is not None:
+            new_host = (urllib.parse.urlparse(resolved).hostname or "").lower()
+            if new_host not in self._token_hosts:
+                new_req.remove_header("Authorization")
+                new_req.unredirected_hdrs.pop("Authorization", None)
+        return new_req
 
 
 def fetch_url_bytes(
@@ -120,14 +251,30 @@ def fetch_url_bytes(
     use_etag_cache: bool = False,
     home_dir: Optional[Path] = None,
     timeout: int = 20,
+    max_bytes: int = MAX_DOWNLOAD_BYTES,
+    allow_local_hosts: Optional[Set[str]] = None,
+    trusted_token_hosts: Optional[Set[str]] = None,
 ) -> Tuple[bytes, Dict[str, Any]]:
-    """Fetch bytes from an HTTP(S) URL with optional GitHub Bearer token and ETag cache."""
-    _validate_http_url(url)
+    """
+    Fetch bytes from an HTTP(S) URL with strict SSRF validation, host-scoped
+    GitHub Bearer token attachment, redirect credential stripping, streaming
+    byte ceiling, and optional ETag cache.
+    """
+    local_hosts = set(allow_local_hosts or set())
+    parsed_initial = urllib.parse.urlparse(url)
+    host = (parsed_initial.hostname or "").lower()
+    validate_remote_url(url, allow_local_hosts=local_hosts, require_https=True)
+
+    token_hosts = set(TRUSTED_GITHUB_TOKEN_HOSTS)
+    if trusted_token_hosts:
+        token_hosts |= {h.lower() for h in trusted_token_hosts}
+
     headers = {
-        "User-Agent": "AiSkillSet-Hub/1.0",
+        "User-Agent": "engram-hub/2.2.0",
         "Accept": "application/vnd.github+json, application/octet-stream, */*",
     }
-    if token.strip():
+    # SEC-01: Attach GitHub Bearer token ONLY to explicitly trusted GitHub hosts
+    if token.strip() and host in token_hosts:
         headers["Authorization"] = f"Bearer {token.strip()}"
 
     cache = _load_http_cache(home_dir) if use_etag_cache else {}
@@ -136,9 +283,27 @@ def fetch_url_bytes(
         headers["If-None-Match"] = cached_entry["etag"]
 
     req = urllib.request.Request(url, headers=headers)
+    opener = urllib.request.build_opener(
+        _SafeRedirectHandler(token_hosts=token_hosts, allow_local_hosts=local_hosts)
+    )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            data = resp.read()
+        with opener.open(req, timeout=timeout) as resp:
+            cl = resp.headers.get("Content-Length")
+            if cl and cl.isdigit() and int(cl) > max_bytes:
+                raise ValueError(f"Remote response exceeds maximum allowed size ({max_bytes} bytes).")
+
+            chunks: List[bytes] = []
+            total = 0
+            while True:
+                chunk = resp.read(65536)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > max_bytes:
+                    raise ValueError(f"Remote response exceeded streaming size ceiling ({max_bytes} bytes).")
+                chunks.append(chunk)
+            data = b"".join(chunks)
+
             etag = resp.headers.get("ETag", "")
             meta = {"status": resp.status, "etag": etag, "from_cache": False}
             if use_etag_cache and etag and len(data) <= 2 * 1024 * 1024:
@@ -225,6 +390,13 @@ def safe_extract_zip(
             if not rel_clean:
                 continue
 
+            if len(Path(rel_clean).parts) > MAX_PATH_DEPTH:
+                raise ValueError(f"Archive path exceeds maximum nesting depth ({MAX_PATH_DEPTH}): {rel_clean}")
+            if len(extracted) >= MAX_ZIP_FILE_COUNT:
+                raise ValueError(f"Archive exceeds maximum safe file count ({MAX_ZIP_FILE_COUNT}).")
+            if info.file_size > MAX_SINGLE_FILE_BYTES:
+                raise ValueError(f"Single file exceeds maximum safe size (10 MB): {rel_clean}")
+
             target_path = (dest_dir / rel_clean).resolve()
             if not target_path.is_relative_to(dest_dir):
                 raise ValueError(f"Zip-slip path traversal blocked: {info.filename}")
@@ -234,8 +406,16 @@ def safe_extract_zip(
                 raise ValueError("Archive exceeds maximum safe uncompressed size limit (100 MB).")
 
             target_path.parent.mkdir(parents=True, exist_ok=True)
+            written = 0
             with zf.open(info, "r") as src, open(target_path, "wb") as dst:
-                shutil.copyfileobj(src, dst)
+                while True:
+                    buf = src.read(65536)
+                    if not buf:
+                        break
+                    written += len(buf)
+                    if written > MAX_SINGLE_FILE_BYTES or (total_bytes - info.file_size + written) > MAX_ZIP_UNCOMPRESSED_BYTES:
+                        raise ValueError("Archive decompressed size exceeded safe streaming limit.")
+                    dst.write(buf)
             extracted.append(rel_clean)
 
     if not extracted:
@@ -331,8 +511,9 @@ def stage_package_from_url(
     home_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Download a package without `git` into `staging_dir` for security scanning & preview."""
-    cfg = load_hub_config(repo_root)
+    cfg = load_hub_config(repo_root, home_dir=home_dir)
     token = cfg.get("github_token", "")
+    local_hosts = _configured_local_hosts(cfg)
     spec = parse_github_url(url, default_branch=cfg.get("branch", "main"))
     if subpath_override:
         spec["subpath"] = subpath_override
@@ -340,7 +521,9 @@ def stage_package_from_url(
     staging_dir.mkdir(parents=True, exist_ok=True)
 
     if spec["kind"] == "raw_file":
-        data, _meta = fetch_url_bytes(spec["raw_url"], token=token, home_dir=home_dir)
+        data, _meta = fetch_url_bytes(
+            spec["raw_url"], token=token, home_dir=home_dir, allow_local_hosts=local_hosts
+        )
         fname = spec.get("filename") or "SKILL.md"
         out_file = staging_dir / fname
         out_file.write_bytes(data)
@@ -357,7 +540,9 @@ def stage_package_from_url(
         api_base = cfg.get("api_base", "https://api.github.com").rstrip("/")
         zip_url = f"{api_base}/repos/{spec['owner']}/{spec['repo']}/zipball/{spec['branch']}"
 
-    data, _meta = fetch_url_bytes(zip_url, token=token, home_dir=home_dir, timeout=45)
+    data, _meta = fetch_url_bytes(
+        zip_url, token=token, home_dir=home_dir, timeout=45, allow_local_hosts=local_hosts
+    )
     sha256 = hashlib.sha256(data).hexdigest()
     with tempfile.NamedTemporaryFile(suffix=".zip", delete=False) as tf:
         tf.write(data)
@@ -414,7 +599,8 @@ def check_github_release(
     home_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Check GitHub Releases API for a newer version; falls back gracefully offline."""
-    cfg = load_hub_config(repo_root)
+    cfg = load_hub_config(repo_root, home_dir=home_dir)
+    local_hosts = _configured_local_hosts(cfg)
     local_version = read_repo_version(repo_root)
     gh_repo = (cfg.get("github_repo") or "").strip()
 
@@ -440,6 +626,7 @@ def check_github_release(
             use_etag_cache=True,
             home_dir=home_dir,
             timeout=15,
+            allow_local_hosts=local_hosts,
         )
         rel = json.loads(raw.decode("utf-8"))
         tag = str(rel.get("tag_name") or rel.get("name") or local_version).lstrip("vV")
@@ -468,6 +655,7 @@ def check_github_release(
                     use_etag_cache=True,
                     home_dir=home_dir,
                     timeout=15,
+                    allow_local_hosts=local_hosts,
                 )
                 tags = json.loads(t_raw.decode("utf-8"))
                 if isinstance(tags, list) and tags:
@@ -561,7 +749,8 @@ def perform_self_update(
     automatically rollback on any failure.
     """
     repo_root = repo_root.resolve()
-    cfg = load_hub_config(repo_root)
+    cfg = load_hub_config(repo_root, home_dir=home_dir)
+    local_hosts = _configured_local_hosts(cfg)
     old_version = read_repo_version(repo_root)
 
     rel_info = None
@@ -581,7 +770,13 @@ def perform_self_update(
         }
 
     # 1. Download & verify zipball in temp directory
-    data, _meta = fetch_url_bytes(zipball_url, token=cfg.get("github_token", ""), home_dir=home_dir, timeout=60)
+    data, _meta = fetch_url_bytes(
+        zipball_url,
+        token=cfg.get("github_token", ""),
+        home_dir=home_dir,
+        timeout=60,
+        allow_local_hosts=local_hosts,
+    )
     archive_sha256 = hashlib.sha256(data).hexdigest()
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -606,7 +801,9 @@ def perform_self_update(
         db_backup = None
         if brain_db.exists():
             db_backup = backups_root / f"brain.pre-self-update-{slug}.db"
-            shutil.copy2(brain_db, db_backup)
+            from memory.brain_store import backup_sqlite_db
+
+            backup_sqlite_db(brain_db, db_backup)
 
         # 3. Apply update atomically with automatic rollback on any error
         try:

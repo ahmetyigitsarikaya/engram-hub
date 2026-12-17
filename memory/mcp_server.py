@@ -24,7 +24,7 @@ from memory.brain_store import VALID_CATEGORIES, VALID_RELATIONS, BrainStore
 
 SERVER_INFO = {
     "name": "agent-brain-mcp",
-    "version": "2.0.0",
+    "version": "2.2.0",
 }
 SUPPORTED_PROTOCOLS = ("2025-03-26", "2024-11-05")
 
@@ -229,6 +229,30 @@ TOOLS_SPEC: List[Dict[str, Any]] = [
 ]
 
 
+_READONLY_TOOLS = {
+    "search_memory",
+    "get_memory",
+    "list_memories",
+    "recall_project",
+    "recommend_stack",
+    "run_auditor",
+    "list_skills",
+    "get_skill_routing",
+    "get_audit_history",
+}
+_DESTRUCTIVE_TOOLS = {"delete_memory"}
+for _tool in TOOLS_SPEC:
+    _tname = _tool["name"]
+    _is_ro = _tname in _READONLY_TOOLS
+    _is_dest = _tname in _DESTRUCTIVE_TOOLS
+    _tool["annotations"] = {
+        "readOnlyHint": _is_ro,
+        "destructiveHint": _is_dest,
+        "idempotentHint": _is_ro or _tname in {"save_memory", "link_memories"},
+        "openWorldHint": False,
+    }
+
+
 def _log(msg: str) -> None:
     sys.stderr.write(f"[agent-brain-mcp] {msg}\n")
     sys.stderr.flush()
@@ -244,12 +268,31 @@ def _error_response(req_id: Any, code: int, message: str) -> Dict[str, Any]:
     return {"jsonrpc": "2.0", "id": req_id, "error": {"code": code, "message": message}}
 
 
+_SENSITIVE_DIR_NAMES = {".ssh", ".aws", ".gnupg", ".kube", ".azure", ".gcloud"}
+
+
 def _validate_target_path(raw_path: str) -> Path:
     import os as _os
 
+    if not raw_path or not isinstance(raw_path, str):
+        raise ValueError("Target path must be a non-empty string.")
     p = Path(raw_path).expanduser().resolve()
     if not p.exists():
         raise ValueError(f"Target path does not exist: {p}")
+
+    # SEC-08: Block sensitive credential/system directories
+    home = Path.home().resolve()
+    for part in p.parts:
+        if part.lower() in _SENSITIVE_DIR_NAMES:
+            raise ValueError(f"Access to sensitive directory '{part}' is blocked.")
+    for blocked in (Path("/etc"), Path("/proc"), Path("/sys"), home / ".ssh", home / ".aws"):
+        try:
+            b_res = blocked.resolve()
+            if p == b_res or p.is_relative_to(b_res):
+                raise ValueError(f"Access to restricted path '{p}' is blocked.")
+        except OSError:
+            continue
+
     allow_env = _os.environ.get("ENGRAM_ALLOWED_ROOTS", "").strip()
     if allow_env:
         allowed = [Path(r.strip()).expanduser().resolve() for r in allow_env.split(_os.pathsep) if r.strip()]
@@ -375,10 +418,20 @@ def _dispatch_tool(store: BrainStore, name: str, args: Dict[str, Any]) -> Dict[s
     }
 
 
-def handle_message(store: BrainStore, msg: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+def handle_message(store: BrainStore, msg: Any) -> Optional[Dict[str, Any]]:
+    # MCP-02: Strict JSON-RPC 2.0 envelope validation
+    if not isinstance(msg, dict):
+        return _error_response(None, -32600, "Invalid Request: message must be a JSON object.")
     req_id = msg.get("id")
-    method = msg.get("method", "")
-    params = msg.get("params") or {}
+    if msg.get("jsonrpc") != "2.0":
+        return _error_response(req_id, -32600, "Invalid Request: 'jsonrpc' must be '2.0'.")
+    method = msg.get("method")
+    if not isinstance(method, str) or not method.strip():
+        return _error_response(req_id, -32600, "Invalid Request: 'method' must be a non-empty string.")
+    raw_params = msg.get("params")
+    if raw_params is not None and not isinstance(raw_params, dict):
+        return _error_response(req_id, -32602, "Invalid params: 'params' must be an object.")
+    params = raw_params or {}
 
     # Notifications carry no id and expect no response
     if req_id is None and method.startswith("notifications/"):
@@ -404,8 +457,14 @@ def handle_message(store: BrainStore, msg: Dict[str, Any]) -> Optional[Dict[str,
         return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": TOOLS_SPEC}}
 
     if method == "tools/call":
-        tool_name = params.get("name", "")
-        tool_args = params.get("arguments") or {}
+        tool_name = params.get("name")
+        tool_args = params.get("arguments")
+        if not isinstance(tool_name, str) or not tool_name.strip():
+            return _error_response(req_id, -32602, "Invalid params: 'name' must be a non-empty string.")
+        if tool_args is None:
+            tool_args = {}
+        if not isinstance(tool_args, dict):
+            return _error_response(req_id, -32602, "Invalid params: 'arguments' must be an object.")
         try:
             call_result = _dispatch_tool(store, tool_name, tool_args)
             return {"jsonrpc": "2.0", "id": req_id, "result": call_result}

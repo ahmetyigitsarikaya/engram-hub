@@ -1,6 +1,9 @@
-# Third-party reference staging & Store-installed community skills (never committed)
+# Third-party reference staging, Store-installed community skills & local IDE exports
 third_party/
 skills/community-*/
+.claude/
+.cursor/
+CLAUDE.md
 
 # Python virtual environments & caches
 .venv/

@@ -24,6 +24,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.parse
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -95,10 +96,12 @@ class StageUrlRequest(BaseModel):
 class CommitStageRequest(BaseModel):
     override_id: Optional[str] = None
     override_type: Optional[str] = None
+    allow_high_risk: bool = False
 
 
 class CatalogInstallRequest(BaseModel):
     confirm: bool = False
+    allow_high_risk: bool = False
     custom_env: Optional[Dict[str, str]] = None
 
 
@@ -345,7 +348,7 @@ def create_app(
 ) -> FastAPI:
     root = (repo_root or REPO_ROOT_DEFAULT).resolve()
     token = session_token or secrets.token_urlsafe(32)
-    staging = StagingManager()
+    staging = StagingManager(home_dir=home_dir)
 
     app = FastAPI(title="AiSkillSet Hub", version=read_repo_version(root), docs_url=None, redoc_url=None)
     app.state.session_token = token
@@ -364,9 +367,19 @@ def create_app(
 
         origin = request.headers.get("origin")
         if origin:
-            o_low = origin.lower()
-            allowed_prefixes = ("http://127.0.0.1:", "http://localhost:", "http://127.0.0.1", "http://localhost")
-            if not o_low.startswith(allowed_prefixes):
+            # SEC-07: Exact parsed Origin comparison (blocks http://localhost.attacker.invalid)
+            parsed_origin = urllib.parse.urlparse(origin)
+            orig_host = (parsed_origin.hostname or "").lower()
+            valid_origin = (
+                parsed_origin.scheme in {"http", "https"}
+                and orig_host in {"127.0.0.1", "localhost"}
+                and not parsed_origin.username
+                and not parsed_origin.password
+                and parsed_origin.path in ("", "/")
+                and not parsed_origin.query
+                and not parsed_origin.fragment
+            )
+            if not valid_origin:
                 return JSONResponse(
                     status_code=403,
                     content={"error": {"code": "FORBIDDEN_ORIGIN", "message": "Cross-origin requests are blocked."}},
@@ -387,6 +400,12 @@ def create_app(
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data:; font-src 'self' data:; connect-src 'self' http://127.0.0.1:* http://localhost:*; "
+            "frame-ancestors 'none'; base-uri 'self'"
+        )
         if dev_mode and origin:
             response.headers["Access-Control-Allow-Origin"] = origin
             response.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Hub-Token"
@@ -559,12 +578,26 @@ def create_app(
         package_id: str = Form(default=""),
         package_type: str = Form(default="skill"),
     ) -> Dict[str, Any]:
+        max_upload = 50 * 1024 * 1024
         try:
-            raw = await file.read()
-            if len(raw) > 50 * 1024 * 1024:
-                raise ValueError("Uploaded ZIP exceeds 50 MB limit.")
+            chunks: List[bytes] = []
+            total = 0
+            while True:
+                chunk = await file.read(65536)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > max_upload:
+                    raise HTTPException(
+                        status_code=413,
+                        detail={"code": "PAYLOAD_TOO_LARGE", "message": "Uploaded ZIP exceeds 50 MB limit."},
+                    )
+                chunks.append(chunk)
+            raw = b"".join(chunks)
             inferred_id = package_id.strip() or Path(file.filename or "uploaded-pkg.zip").stem
             return staging.stage_from_zip(raw, package_id=inferred_id, package_type=package_type)
+        except HTTPException:
+            raise
         except Exception as exc:
             raise HTTPException(status_code=400, detail={"code": "ZIP_STAGE_FAILED", "message": str(exc)})
 
@@ -577,6 +610,7 @@ def create_app(
                 home_dir=home_dir,
                 override_id=req.override_id,
                 override_type=req.override_type,
+                allow_high_risk=req.allow_high_risk,
             )
         except Exception as exc:
             raise HTTPException(status_code=400, detail={"code": "COMMIT_FAILED", "message": str(exc)})
@@ -1012,7 +1046,7 @@ def create_app(
     # --- Settings & Community PR Packager ---
     @app.get("/api/config", dependencies=[Depends(require_token)])
     def api_get_config() -> Dict[str, Any]:
-        cfg = load_hub_config(root)
+        cfg = load_hub_config(root, home_dir=home_dir)
         masked = dict(cfg)
         masked["has_github_token"] = bool((cfg.get("github_token") or "").strip())
         masked["github_token"] = ""  # Never leak raw token back to browser
@@ -1029,7 +1063,7 @@ def create_app(
             updates["extra_registries"] = [u.strip() for u in req.extra_registries if u.strip()]
         if req.github_token is not None and req.github_token != "__UNCHANGED__":
             updates["github_token"] = req.github_token.strip()
-        saved = save_hub_config(root, updates)
+        saved = save_hub_config(root, updates, home_dir=home_dir)
         masked = dict(saved)
         masked["has_github_token"] = bool((saved.get("github_token") or "").strip())
         masked["github_token"] = ""

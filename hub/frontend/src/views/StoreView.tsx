@@ -197,10 +197,10 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/[0.08] pb-5">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-hairline pb-5">
         <div>
-          <h1 className="text-2xl font-medium tracking-tight text-[#F4F5F7]">Store</h1>
-          <p className="mt-1 text-sm text-[#9CA3AF]">
+          <h1 className="text-2xl font-medium tracking-tight text-fg">Store</h1>
+          <p className="mt-1 text-sm text-fg-2">
             Antigravity uyumlu resmi ve doğrulanmış topluluk skill, araç, MCP ve iş akışı kataloğu
           </p>
         </div>
@@ -213,7 +213,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
               setStaged(null);
               setStageError("");
             }}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#F4F5F7] px-3.5 py-2 text-xs font-medium text-[#090A0C] hover:bg-white transition-colors duration-150"
+            className="inline-flex items-center gap-2 rounded-lg bg-fg px-3.5 py-2 text-xs font-medium text-recess hover:bg-white transition-colors duration-150"
           >
             <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
             Özel Paket Ekle (GitHub / ZIP)
@@ -221,7 +221,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
           <button
             type="button"
             onClick={() => setRegModalOpen(true)}
-            className="inline-flex items-center gap-2 rounded-lg border border-white/[0.12] bg-[#101216] px-3.5 py-2 text-xs font-medium text-[#D1D5DB] hover:bg-[#171A20] transition-colors duration-150"
+            className="inline-flex items-center gap-2 rounded-lg border border-strong bg-surface px-3.5 py-2 text-xs font-medium text-fg-soft hover:bg-elevated transition-colors duration-150"
           >
             <Globe className="h-3.5 w-3.5" strokeWidth={1.5} />
             Özel Kaynak (Registry) Ekle
@@ -232,16 +232,16 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[220px]">
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#6B7280]" strokeWidth={1.5} />
-          <input
+          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-fg-muted" strokeWidth={1.5} />
+          <input aria-label="Skill, araç, MCP veya etiket ara..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Skill, araç, MCP veya etiket ara..."
-            className="w-full rounded-lg border border-white/[0.08] bg-[#101216] py-2 pl-9 pr-3 text-xs text-[#F4F5F7] placeholder-[#6B7280] focus:border-[#38BDF8] focus:outline-none"
+            className="w-full rounded-lg border border-hairline bg-surface py-2 pl-9 pr-3 text-xs text-fg placeholder:text-fg-muted focus:border-signal focus:outline-none"
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 rounded-lg border border-white/[0.08] bg-[#101216] p-1">
+        <div className="flex flex-wrap items-center gap-1 rounded-lg border border-hairline bg-surface p-1">
           {[
             ["all", "Tümü"],
             ["skill", "Skill"],
@@ -256,8 +256,8 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
               onClick={() => setTypeFilter(val)}
               className={`rounded-md px-2.5 py-1 text-xs transition-colors duration-100 ${
                 typeFilter === val
-                  ? "bg-[#171A20] text-[#F4F5F7] border border-white/[0.1]"
-                  : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                  ? "bg-elevated text-fg border border-hairline"
+                  : "text-fg-2 hover:text-fg"
               }`}
             >
               {label}
@@ -269,7 +269,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
           aria-label="Güven seviyesi filtresi"
           value={tierFilter}
           onChange={(e) => setTierFilter(e.target.value)}
-          className="rounded-lg border border-white/[0.08] bg-[#101216] px-3 py-2 text-xs text-[#D1D5DB] focus:border-[#38BDF8] focus:outline-none"
+          className="rounded-lg border border-hairline bg-surface px-3 py-2 text-xs text-fg-soft focus:border-signal focus:outline-none"
         >
           <option value="all">Tüm kaynaklar</option>
           <option value="official">Resmi (Official)</option>
@@ -281,27 +281,27 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
       {/* Bundles section */}
       {(typeFilter === "all" || typeFilter === "bundle") && bundles.length > 0 && (
         <div className="space-y-3">
-          <h2 className="text-xs font-medium text-[#9CA3AF]">Tek tıkla kurulabilen paket koleksiyonları (Bundles)</h2>
+          <h2 className="text-xs font-medium text-fg-2">Tek tıkla kurulabilen paket koleksiyonları (Bundles)</h2>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {bundles.map((b) => (
               <div
                 key={b.id}
-                className="flex items-start justify-between gap-4 rounded-xl border border-white/[0.08] bg-[#101216] p-4"
+                className="flex items-start justify-between gap-4 rounded-xl border border-hairline bg-surface p-4"
               >
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-2">
-                    <Package className="h-4 w-4 text-[#38BDF8]" strokeWidth={1.5} />
-                    <h3 className="text-sm font-medium text-[#F4F5F7]">{b.name}</h3>
-                    <span className="font-mono text-[11px] text-[#6B7280] tabular-nums">
+                    <Package className="h-4 w-4 text-signal" strokeWidth={1.5} />
+                    <h3 className="text-sm font-medium text-fg">{b.name}</h3>
+                    <span className="font-mono text-[11px] text-fg-muted tabular-nums">
                       {b.package_ids.length} paket
                     </span>
                   </div>
-                  <p className="text-xs text-[#9CA3AF]">{b.description}</p>
+                  <p className="text-xs text-fg-2">{b.description}</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => handleInstallBundle(b)}
-                  className="shrink-0 rounded-lg border border-white/[0.12] bg-[#171A20] px-3 py-1.5 text-xs font-medium text-[#F4F5F7] hover:bg-white/[0.1] transition-colors duration-150"
+                  className="shrink-0 rounded-lg border border-strong bg-elevated px-3 py-1.5 text-xs font-medium text-fg hover:bg-white/[0.1] transition-colors duration-150"
                 >
                   Paketi Kur
                 </button>
@@ -319,28 +319,28 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
               key={pkg.id}
               type="button"
               onClick={() => openPackageDrawer(pkg)}
-              className="flex flex-col justify-between rounded-xl border border-white/[0.08] bg-[#101216] p-4 text-left hover:border-white/[0.18] hover:bg-[#14171D] transition-colors duration-150"
+              className="flex flex-col justify-between rounded-xl border border-hairline bg-surface p-4 text-left hover:border-white/[0.18] hover:bg-elevated transition-colors duration-150"
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="rounded border border-white/[0.08] bg-[#171A20] px-2 py-0.5 font-mono text-[10px] uppercase text-[#9CA3AF]">
+                  <span className="rounded border border-hairline bg-elevated px-2 py-0.5 font-mono text-[10px] uppercase text-fg-2">
                     {pkg.type}
                   </span>
                   <div className="flex items-center gap-1.5">
-                    <span className="font-mono text-[10px] text-[#6B7280]">{pkg.license}</span>
+                    <span className="font-mono text-[10px] text-fg-muted">{pkg.license}</span>
                     {pkg.installed && (
-                      <span className="inline-flex items-center gap-1 rounded border border-[#22C55E]/30 bg-[#22C55E]/10 px-1.5 py-0.5 text-[10px] text-[#4ADE80]">
+                      <span className="inline-flex items-center gap-1 rounded border border-ok/30 bg-ok/10 px-1.5 py-0.5 text-[10px] text-ok-fg">
                         <Check className="h-3 w-3" strokeWidth={1.5} />
                         Kurulu
                       </span>
                     )}
                   </div>
                 </div>
-                <h3 className="text-sm font-medium text-[#F4F5F7]">{pkg.name}</h3>
-                <p className="line-clamp-2 text-xs text-[#9CA3AF]">{pkg.description}</p>
+                <h3 className="text-sm font-medium text-fg">{pkg.name}</h3>
+                <p className="line-clamp-2 text-xs text-fg-2">{pkg.description}</p>
               </div>
 
-              <div className="mt-4 flex items-center justify-between border-t border-white/[0.06] pt-2.5 text-[11px] text-[#6B7280]">
+              <div className="mt-4 flex items-center justify-between border-t border-soft pt-2.5 text-[11px] text-fg-muted">
                 <span>{pkg.author}</span>
                 <span className="font-mono">
                   {pkg.trust_tier === "official" ? "Official" : "Verified"}
@@ -359,57 +359,57 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
           aria-modal="true"
           aria-label={selectedPkg.name}
         >
-          <div className="flex h-full w-full max-w-2xl flex-col border-l border-white/[0.1] bg-[#0B0C0F]">
-            <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] px-6 py-4">
+          <div className="flex h-full w-full max-w-2xl flex-col border-l border-hairline bg-sidebar">
+            <div className="flex items-start justify-between gap-4 border-b border-hairline px-6 py-4">
               <div>
                 <div className="flex items-center gap-2">
-                  <h2 className="text-base font-medium text-[#F4F5F7]">{selectedPkg.name}</h2>
-                  <span className="rounded border border-white/[0.1] px-2 py-0.5 font-mono text-[11px] text-[#9CA3AF]">
+                  <h2 className="text-base font-medium text-fg">{selectedPkg.name}</h2>
+                  <span className="rounded border border-hairline px-2 py-0.5 font-mono text-[11px] text-fg-2">
                     {selectedPkg.license}
                   </span>
                   {selectedPkg.antigravity_compatible && (
-                    <span className="inline-flex items-center gap-1 rounded border border-[#38BDF8]/30 bg-[#38BDF8]/10 px-2 py-0.5 text-[11px] text-[#38BDF8]">
+                    <span className="inline-flex items-center gap-1 rounded border border-signal/30 bg-signal/10 px-2 py-0.5 text-[11px] text-signal">
                       <ShieldCheck className="h-3 w-3" strokeWidth={1.5} />
                       Antigravity Uyumlu
                     </span>
                   )}
                 </div>
-                <p className="mt-1 text-xs text-[#9CA3AF]">{selectedPkg.description}</p>
+                <p className="mt-1 text-xs text-fg-2">{selectedPkg.description}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedPkg(null)}
                 aria-label="Kapat"
-                className="rounded p-1 text-[#6B7280] hover:bg-white/[0.06] hover:text-[#F4F5F7]"
+                className="rounded p-1 text-fg-muted hover:bg-white/[0.06] hover:text-fg"
               >
                 <X className="h-4 w-4" strokeWidth={1.5} />
               </button>
             </div>
 
             <div className="flex-1 overflow-y-auto p-6 space-y-5">
-              <div className="grid grid-cols-3 gap-3 rounded-lg border border-white/[0.08] bg-[#101216] p-3 text-xs">
+              <div className="grid grid-cols-3 gap-3 rounded-lg border border-hairline bg-surface p-3 text-xs">
                 <div>
-                  <span className="text-[#6B7280] block">ID</span>
-                  <span className="font-mono text-[#F4F5F7]">{selectedPkg.id}</span>
+                  <span className="text-fg-muted block">ID</span>
+                  <span className="font-mono text-fg">{selectedPkg.id}</span>
                 </div>
                 <div>
-                  <span className="text-[#6B7280] block">Çalışma Türü</span>
-                  <span className="font-mono text-[#F4F5F7]">{selectedPkg.execution_type}</span>
+                  <span className="text-fg-muted block">Çalışma Türü</span>
+                  <span className="font-mono text-fg">{selectedPkg.execution_type}</span>
                 </div>
                 <div>
-                  <span className="text-[#6B7280] block">Kaynak</span>
-                  <span className="font-mono text-[#F4F5F7]">{selectedPkg.source.repo || "builtin"}</span>
+                  <span className="text-fg-muted block">Kaynak</span>
+                  <span className="font-mono text-fg">{selectedPkg.source.repo || "builtin"}</span>
                 </div>
               </div>
 
               {previewLoading && (
-                <div className="rounded-lg border border-white/[0.08] bg-[#101216] p-6 text-center text-xs text-[#9CA3AF]">
+                <div className="rounded-lg border border-hairline bg-surface p-6 text-center text-xs text-fg-2">
                   Güvenlik tarayıcısı ve Markdown önizlemesi çalıştırılıyor...
                 </div>
               )}
 
               {previewWarning && (
-                <div className="rounded-lg border border-[#F59E0B]/30 bg-[#F59E0B]/10 p-3 text-xs text-[#FBBF24]">
+                <div className="rounded-lg border border-warn/30 bg-warn/10 p-3 text-xs text-warn-fg">
                   {previewWarning}
                 </div>
               )}
@@ -419,8 +419,8 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
                   <SecurityReportPanel report={previewReport} />
                   {previewReport.preview_markdown && (
                     <div>
-                      <p className="mb-1.5 text-xs font-medium text-[#9CA3AF]">Markdown Önizleme</p>
-                      <pre className="max-h-72 overflow-auto rounded-lg border border-white/[0.08] bg-[#101216] p-4 font-mono text-[11px] leading-relaxed text-[#D1D5DB] whitespace-pre-wrap">
+                      <p className="mb-1.5 text-xs font-medium text-fg-2">Markdown Önizleme</p>
+                      <pre className="max-h-72 overflow-auto rounded-lg border border-hairline bg-surface p-4 font-mono text-[11px] leading-relaxed text-fg-soft whitespace-pre-wrap">
                         {previewReport.preview_markdown}
                       </pre>
                     </div>
@@ -429,13 +429,13 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
               )}
             </div>
 
-            <div className="flex items-center justify-between border-t border-white/[0.08] bg-[#101216] px-6 py-4">
+            <div className="flex items-center justify-between border-t border-hairline bg-surface px-6 py-4">
               {selectedPkg.homepage ? (
                 <a
                   href={selectedPkg.homepage}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs text-[#9CA3AF] hover:text-[#F4F5F7]"
+                  className="inline-flex items-center gap-1.5 text-xs text-fg-2 hover:text-fg"
                 >
                   Kaynak Sayfası
                   <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -449,7 +449,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
                   <button
                     type="button"
                     onClick={() => handleUninstallCatalogPkg(selectedPkg)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#EF4444]/30 bg-[#EF4444]/10 px-3.5 py-2 text-xs font-medium text-[#F87171] hover:bg-[#EF4444]/20 transition-colors duration-150"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-danger/30 bg-danger/10 px-3.5 py-2 text-xs font-medium text-danger-fg hover:bg-danger/20 transition-colors duration-150"
                   >
                     <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
                     Kaldır
@@ -459,7 +459,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
                   type="button"
                   disabled={previewLoading}
                   onClick={() => handleInstallCatalogPkg(selectedPkg)}
-                  className="rounded-lg bg-[#F4F5F7] px-4 py-2 text-xs font-medium text-[#090A0C] hover:bg-white disabled:opacity-50 transition-colors duration-150"
+                  className="rounded-lg bg-fg px-4 py-2 text-xs font-medium text-recess hover:bg-white disabled:opacity-50 transition-colors duration-150"
                 >
                   {selectedPkg.installed ? "Güncelle / Senkronize Et" : "Güvenlik Onayıyla Kur"}
                 </button>
@@ -477,11 +477,11 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
           aria-modal="true"
           aria-label="Özel Paket Ekle"
         >
-          <div className="w-full max-w-2xl rounded-xl border border-white/[0.12] bg-[#0B0C0F] overflow-hidden">
-            <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
+          <div className="w-full max-w-2xl rounded-xl border border-strong bg-sidebar overflow-hidden">
+            <div className="flex items-center justify-between border-b border-hairline px-5 py-4">
               <div>
-                <h2 className="text-sm font-medium text-[#F4F5F7]">Özel Paket Ekle (Zero-Git)</h2>
-                <p className="text-xs text-[#9CA3AF]">
+                <h2 className="text-sm font-medium text-fg">Özel Paket Ekle (Zero-Git)</h2>
+                <p className="text-xs text-fg-2">
                   GitHub repo/alt klasör URL&apos;si, ham SKILL.md linki veya .zip arşivi — kurulum öncesi otomatik taranır
                 </p>
               </div>
@@ -489,7 +489,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
                 type="button"
                 onClick={() => setAddModalOpen(false)}
                 aria-label="Kapat"
-                className="rounded p-1 text-[#6B7280] hover:bg-white/[0.06] hover:text-[#F4F5F7]"
+                className="rounded p-1 text-fg-muted hover:bg-white/[0.06] hover:text-fg"
               >
                 <X className="h-4 w-4" strokeWidth={1.5} />
               </button>
@@ -498,20 +498,20 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
             <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="sm:col-span-2">
-                  <label className="block text-xs text-[#9CA3AF] mb-1">Paket ID (opsiyonel)</label>
-                  <input
+                  <label htmlFor="store-paket-id-opsiyonel" className="block text-xs text-fg-2 mb-1">Paket ID (opsiyonel)</label>
+                  <input id="store-paket-id-opsiyonel"
                     value={customId}
                     onChange={(e) => setCustomId(e.target.value)}
                     placeholder="örn. my-custom-skill"
-                    className="w-full rounded-lg border border-white/[0.08] bg-[#101216] px-3 py-2 text-xs text-[#F4F5F7] focus:border-[#38BDF8] focus:outline-none"
+                    className="w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-xs text-fg focus:border-signal focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-[#9CA3AF] mb-1">Paket Türü</label>
-                  <select
+                  <label htmlFor="store-paket-turu" className="block text-xs text-fg-2 mb-1">Paket Türü</label>
+                  <select id="store-paket-turu"
                     value={customType}
                     onChange={(e) => setCustomType(e.target.value as "skill" | "tool" | "workflow")}
-                    className="w-full rounded-lg border border-white/[0.08] bg-[#101216] px-3 py-2 text-xs text-[#F4F5F7] focus:border-[#38BDF8] focus:outline-none"
+                    className="w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-xs text-fg focus:border-signal focus:outline-none"
                   >
                     <option value="skill">Skill (SKILL.md)</option>
                     <option value="tool">Python Tool (.py)</option>
@@ -521,28 +521,28 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
               </div>
 
               <div>
-                <label className="block text-xs text-[#9CA3AF] mb-1">GitHub veya Raw URL</label>
+                <label className="block text-xs text-fg-2 mb-1">GitHub veya Raw URL</label>
                 <div className="flex gap-2">
-                  <input
+                  <input aria-label="https://github.com/owner/repo/tree/main/skills/my-skill"
                     value={customUrl}
                     onChange={(e) => setCustomUrl(e.target.value)}
                     placeholder="https://github.com/owner/repo/tree/main/skills/my-skill"
-                    className="flex-1 rounded-lg border border-white/[0.08] bg-[#101216] px-3 py-2 text-xs text-[#F4F5F7] focus:border-[#38BDF8] focus:outline-none"
+                    className="flex-1 rounded-lg border border-hairline bg-surface px-3 py-2 text-xs text-fg focus:border-signal focus:outline-none"
                   />
                   <button
                     type="button"
                     disabled={stageBusy || !customUrl.trim()}
                     onClick={handleStageUrl}
-                    className="rounded-lg border border-white/[0.12] bg-[#171A20] px-3.5 py-2 text-xs font-medium text-[#F4F5F7] hover:bg-white/[0.1] disabled:opacity-50"
+                    className="rounded-lg border border-strong bg-elevated px-3.5 py-2 text-xs font-medium text-fg hover:bg-white/[0.1] disabled:opacity-50"
                   >
                     {stageBusy ? "Taranıyor..." : "İndir & Tara"}
                   </button>
                 </div>
               </div>
 
-              <div className="rounded-lg border border-dashed border-white/[0.14] bg-[#101216] p-4 text-center">
-                <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[#D1D5DB] hover:text-[#F4F5F7]">
-                  <Upload className="h-4 w-4 text-[#9CA3AF]" strokeWidth={1.5} />
+              <div className="rounded-lg border border-dashed border-strong bg-surface p-4 text-center">
+                <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-fg-soft hover:text-fg">
+                  <Upload className="h-4 w-4 text-fg-2" strokeWidth={1.5} />
                   <span>Veya yerel .zip paketi seçin (taranıp önizlenir)</span>
                   <input
                     type="file"
@@ -557,7 +557,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
               </div>
 
               {stageError && (
-                <div className="rounded-lg border border-[#EF4444]/30 bg-[#EF4444]/10 p-3 text-xs text-[#F87171]">
+                <div className="rounded-lg border border-danger/30 bg-danger/10 p-3 text-xs text-danger-fg">
                   {stageError}
                 </div>
               )}
@@ -565,11 +565,11 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
               {staged && <SecurityReportPanel report={staged.security} />}
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-white/[0.08] bg-[#101216] px-5 py-3">
+            <div className="flex items-center justify-end gap-2 border-t border-hairline bg-surface px-5 py-3">
               <button
                 type="button"
                 onClick={() => setAddModalOpen(false)}
-                className="rounded-lg border border-white/[0.1] px-3.5 py-2 text-xs text-[#9CA3AF] hover:text-[#F4F5F7]"
+                className="rounded-lg border border-hairline px-3.5 py-2 text-xs text-fg-2 hover:text-fg"
               >
                 Vazgeç
               </button>
@@ -577,7 +577,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
                 type="button"
                 disabled={!staged}
                 onClick={handleCommitStaged}
-                className="rounded-lg bg-[#F4F5F7] px-4 py-2 text-xs font-medium text-[#090A0C] hover:bg-white disabled:opacity-40"
+                className="rounded-lg bg-fg px-4 py-2 text-xs font-medium text-recess hover:bg-white disabled:opacity-40"
               >
                 Raporu Onayla ve Kur
               </button>
@@ -594,26 +594,26 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
           aria-modal="true"
           aria-label="Özel Kaynak Ekle"
         >
-          <div className="w-full max-w-md rounded-xl border border-white/[0.12] bg-[#0B0C0F] p-5 space-y-4">
-            <h2 className="text-sm font-medium text-[#F4F5F7]">Özel Registry (catalog.json) Ekle</h2>
-            <input
+          <div className="w-full max-w-md rounded-xl border border-strong bg-sidebar p-5 space-y-4">
+            <h2 className="text-sm font-medium text-fg">Özel Registry (catalog.json) Ekle</h2>
+            <input aria-label="https://raw.githubusercontent.com/org/repo/main/registry/catalog.json"
               value={newRegUrl}
               onChange={(e) => setNewRegUrl(e.target.value)}
               placeholder="https://raw.githubusercontent.com/org/repo/main/registry/catalog.json"
-              className="w-full rounded-lg border border-white/[0.08] bg-[#101216] px-3 py-2 text-xs text-[#F4F5F7] focus:border-[#38BDF8] focus:outline-none"
+              className="w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-xs text-fg focus:border-signal focus:outline-none"
             />
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setRegModalOpen(false)}
-                className="rounded-lg border border-white/[0.1] px-3 py-1.5 text-xs text-[#9CA3AF]"
+                className="rounded-lg border border-hairline px-3 py-1.5 text-xs text-fg-2"
               >
                 Vazgeç
               </button>
               <button
                 type="button"
                 onClick={handleAddRegistry}
-                className="rounded-lg bg-[#F4F5F7] px-3.5 py-1.5 text-xs font-medium text-[#090A0C]"
+                className="rounded-lg bg-fg px-3.5 py-1.5 text-xs font-medium text-recess"
               >
                 Kaynağı Bağla
               </button>
