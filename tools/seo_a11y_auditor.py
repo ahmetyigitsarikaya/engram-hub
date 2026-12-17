@@ -11,24 +11,23 @@ Checks HTML, JSX/TSX, Vue, and Svelte files for:
 
 from __future__ import annotations
 
+from pathlib import Path
+from typing import Any, Dict, List
 import argparse
 import re
 import sys
-from pathlib import Path
-from typing import Any, Dict, List
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-if str(REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT))
+if str(Path(__file__).resolve().parent.parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from tools.audit_schema import (
-    add_common_cli_args,
-    build_report,
-    emit_report,
-    iter_target_files,
-    make_finding,
-    should_fail,
-)
+import tools.audit_schema as _audit_schema
+
+add_common_cli_args = _audit_schema.add_common_cli_args
+build_report = _audit_schema.build_report
+emit_report = _audit_schema.emit_report
+iter_target_files = _audit_schema.iter_target_files
+make_finding = _audit_schema.make_finding
+should_fail = _audit_schema.should_fail
 
 WEB_EXTS = {".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte"}
 IMG_NO_ALT = re.compile(r"<img\b(?![^>]*\balt\s*=)[^>]*>", re.IGNORECASE)

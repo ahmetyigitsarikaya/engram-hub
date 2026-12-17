@@ -4,6 +4,18 @@ All notable changes to `engram-hub` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.3] - 2026-12-17
+
+### Security Hardening & Closure
+- **Centralized Path Access Policy (`SEC-14`)**: Added `memory/path_policy.py` (`validate_workspace_path()`) and `tools/path_policy.py` across both MCP and all filesystem-taking REST endpoints (`/api/tools/run/*`, `/api/audit/run`, `/api/recommend`, `/api/ide/export`, `/api/hooks/manage`, `/api/blueprints/*`), rejecting null bytes, UNC network paths before `resolve()`, sensitive directories (`.ssh`, `.aws`, `.gnupg`, `.kube`, `.azure`, `.gcloud`, `.docker`, `~/.agent-brain/secrets.json`), OS directories (`System32`, `SysWOW64`, `/etc`), and out-of-bounds `ENGRAM_ALLOWED_ROOTS`.
+- **IP-Pinned Transport against DNS Rebinding (`SEC-15`)**: Added `resolve_and_validate_url()` + `_PinnedHTTPHandler`/`_PinnedHTTPSHandler` with `ProxyHandler({})` in `hub/backend/http_transport.py` so connections bind directly to the validated IP while preserving `Host` and TLS SNI, re-pinning on redirects.
+- **Zero-File & Shell-Wrapper MCP Guard (`SEC-13`)**: `scan_package()` emits `scan_status: "not_scanned"` when `files_scanned == 0`; `install_mcp_from_catalog()` blocks shell wrappers (`sh`/`bash`/`cmd`/`powershell` with `-c`/`/c`/`-command`) and returns explicit `command`, `args`, and `scan_status`.
+- **API Bounds, Secret Redaction & Safe Package Rollback (`API-01`, `API-02`, `PKG-01`, `PKG-02`, `UPD-02`)**: Enforced `limit` bounds `1..100` across paginated endpoints (`422` on violation), masked secret-like MCP `env` keys as `__REDACTED__` while preserving secrets on save, wired `allow_high_risk` through catalog installs, added atomic backup-before-replace on workflows/tools, and added official-skill manifest tracking (`skills/.engram_official_manifest.json`) so self-updates never delete custom user skills.
+
+### Architecture Refactor (`100/100` Static Audit)
+- **Modular FastAPI & Core Extraction (`QA-02`)**: Split `hub/backend/app.py` into `APIRouter` modules (`hub_deps.py`, `routes_brain.py`, `routes_store.py`, `routes_system.py`), extracted `hub/backend/http_transport.py`, `memory/db_maintenance.py`, and `installer_adapters.py`, refactored `security_scanner.py`, `engram_cli.py`, `update.py`, `tools/*`, and `tests/test_mcp_server.py`.
+- **Verification**: **`60/60` unit/security tests PASS**; **`audit_runner.py --full` = `100/100`** (`0` findings); all 5 specialized auditors `100/100`; `bench_memory` `Recall@5 = 1.00`, `p50 = 1.75 ms`, `p95 = 9.53 ms`.
+
 ## [2.2.2] - 2026-12-17
 
 ### Security & Reliability

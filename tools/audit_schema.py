@@ -50,6 +50,9 @@ DEFAULT_IGNORE_DIRS: Set[str] = {
     "obj",
     ".idea",
     ".vscode",
+    ".claude",
+    ".cursor",
+    ".windsurf",
     "third_party",
 }
 

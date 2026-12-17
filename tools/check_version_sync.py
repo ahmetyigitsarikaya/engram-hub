@@ -9,9 +9,11 @@ Verifies that `VERSION`, `README.md` (release badge & file tree),
 
 from __future__ import annotations
 
+import io
 import json
 import re
 import sys
+from contextlib import redirect_stdout
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -19,6 +21,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+import engram_cli
 from memory.mcp_server import SERVER_INFO
 from tools.audit_schema import SCHEMA_VERSION
 
@@ -31,6 +34,12 @@ def check_version_sync(repo_root: Path = REPO_ROOT) -> Dict[str, Any]:
         errors.append(f"mcp_server SERVER_INFO.version={SERVER_INFO.get('version')} != VERSION={ver}")
     if SCHEMA_VERSION != ver:
         errors.append(f"audit_schema SCHEMA_VERSION={SCHEMA_VERSION} != VERSION={ver}")
+
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        engram_cli.main(["--help"])
+    if f"v{ver}" not in buf.getvalue():
+        errors.append(f"engram_cli --help does not contain v{ver}")
 
     readme = (repo_root / "README.md").read_text(encoding="utf-8")
     if f"version-v{ver}" not in readme:

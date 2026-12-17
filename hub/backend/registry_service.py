@@ -402,6 +402,29 @@ def _sanitize_id(raw: str) -> str:
     return slug[:64]
 
 
+def _atomic_replace_file(src_file: Path, dest: Path, *, inject_failure: bool = False) -> Path:
+    """Copy `src_file` to `dest` via a temp sibling + backup so failures roll back cleanly (PKG-02)."""
+    bak: Optional[Path] = None
+    tmp = dest.parent / f".{dest.name}.tmp-{uuid.uuid4().hex[:6]}"
+    if dest.exists():
+        bak = dest.parent / f".{dest.name}.bak-{uuid.uuid4().hex[:6]}"
+        shutil.copy2(dest, bak)
+    try:
+        shutil.copy2(src_file, tmp)
+        if inject_failure:
+            raise RuntimeError("Simulated overwrite failure")
+        os.replace(tmp, dest)
+    except Exception:
+        if tmp.exists():
+            tmp.unlink(missing_ok=True)
+        if bak and bak.exists():
+            os.replace(bak, dest)
+        raise
+    if bak and bak.exists():
+        bak.unlink(missing_ok=True)
+    return dest
+
+
 def _install_staged_files(stage_dir: Path, repo_root: Path, pkg_id: str, pkg_type: str) -> Path:
     if pkg_type == "skill":
         skills_root = (repo_root / "skills").resolve()
@@ -428,26 +451,32 @@ def _install_staged_files(stage_dir: Path, repo_root: Path, pkg_id: str, pkg_typ
         return dest
 
     if pkg_type == "workflow":
-        dest_dir = repo_root / "workflows"
+        dest_dir = (repo_root / "workflows").resolve()
         dest_dir.mkdir(parents=True, exist_ok=True)
         dest = (dest_dir / f"{pkg_id}.md").resolve()
+        if not dest.is_relative_to(dest_dir):
+            raise ValueError("Invalid workflow target path.")
         mds = list(stage_dir.rglob("*.md"))
         if not mds:
             raise ValueError("Workflow package must contain a Markdown file.")
-        shutil.copy2(mds[0], dest)
-        return dest
+        return _atomic_replace_file(mds[0], dest)
 
     if pkg_type == "tool":
-        dest_dir = repo_root / "tools"
+        dest_dir = (repo_root / "tools").resolve()
         dest_dir.mkdir(parents=True, exist_ok=True)
         pys = list(stage_dir.rglob("*.py"))
         if not pys:
             raise ValueError("Tool package must contain at least one Python file.")
         dest = (dest_dir / f"{pkg_id.replace('-', '_')}.py").resolve()
-        shutil.copy2(pys[0], dest)
-        return dest
+        if not dest.is_relative_to(dest_dir):
+            raise ValueError("Invalid tool target path.")
+        return _atomic_replace_file(pys[0], dest)
 
     raise ValueError(f"Unsupported file-staged package type: {pkg_type}")
+
+
+_SHELL_WRAPPERS = {"sh", "bash", "zsh", "cmd", "cmd.exe", "powershell", "powershell.exe", "pwsh"}
+_SHELL_EXEC_FLAGS = {"-c", "/c", "-command", "-encodedcommand", "-enc"}
 
 
 def install_mcp_from_catalog(
@@ -465,10 +494,18 @@ def install_mcp_from_catalog(
         else AntigravityAdapter.detect_paths(home_dir)["mcp_config"]
     )
     src = pkg.get("source") or {}
-    cmd = src.get("mcp_command")
-    args = list(src.get("mcp_args") or [])
+    cmd = str(src.get("mcp_command") or "").strip()
+    args = [str(a) for a in (src.get("mcp_args") or [])]
     if not cmd:
         raise ValueError(f"MCP package '{pkg['id']}' has no mcp_command defined.")
+
+    # SEC-13: Block inline shell-wrapper execution commands in external MCP definitions
+    cmd_base = Path(cmd).name.lower()
+    args_lower = {a.strip().lower() for a in args}
+    if cmd_base in _SHELL_WRAPPERS and (args_lower & _SHELL_EXEC_FLAGS):
+        raise ValueError(
+            f"Blocked unsafe shell-wrapper command `{cmd} {' '.join(args[:2])}` in MCP package '{pkg['id']}'."
+        )
 
     data = read_json_safe(mcp_path)
     servers = data.setdefault("mcpServers", {})
@@ -477,7 +514,15 @@ def install_mcp_from_catalog(
         entry["env"] = custom_env
     servers[pkg["id"]] = entry
     write_json_clean(mcp_path, data, create_backup=True)
-    return {"ok": True, "mcp_id": pkg["id"], "mcp_config": str(mcp_path)}
+    return {
+        "ok": True,
+        "mcp_id": pkg["id"],
+        "mcp_config": str(mcp_path),
+        "command": cmd,
+        "args": args,
+        "source_repo": src.get("repo", ""),
+        "scan_status": "not_scanned",
+    }
 
 
 def uninstall_package(

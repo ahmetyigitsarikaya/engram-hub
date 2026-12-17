@@ -24,10 +24,27 @@ from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any, Dict, Iterable, Iterator, List, Optional, Sequence, Tuple, Union
 
+from memory.db_maintenance import (
+    MIGRATIONS,
+    SCHEMA_SQL,
+    SCHEMA_USER_VERSION,
+    _dedupe_strs as _dedupe_str_list,
+    _norm_list as normalize_list,
+    apply_import_records,
+    backup_sqlite_db,
+    build_export_payload,
+    init_schema_and_migrate,
+    insert_audit_run,
+    query_audit_history,
+    query_stats_payload,
+    query_telemetry_payload,
+    restore_sqlite_db,
+    rotate_backups,
+    validate_import_payload,
+)
 from memory.semantic_search import (
     CONCEPT_CLUSTERS,
     TR_CHAR_MAP,
-    backup_sqlite_db,
     build_fts_or_query as _build_fts_or_query,
     build_fts_query as _build_fts_query,
     cosine_similarity as _cosine_similarity,
@@ -35,8 +52,6 @@ from memory.semantic_search import (
     redact_write_secrets as _redact_write_secrets,
     semantic_vector as _semantic_vector,
 )
-
-SCHEMA_USER_VERSION = 2
 MAX_TITLE_LEN = 240
 MAX_PROJECT_LEN = 120
 MAX_SUMMARY_LEN = 2000
@@ -79,36 +94,6 @@ def resolve_db_path(db_path: Optional[Union[str, Path]] = None) -> Path:
     return (Path.home() / ".agent-brain" / "brain.db").resolve()
 
 
-def normalize_list(value: Optional[Union[str, Sequence[str]]]) -> List[str]:
-    if value is None:
-        return []
-    if isinstance(value, str):
-        raw = value.strip()
-        if not raw:
-            return []
-        if raw.startswith("["):
-            try:
-                parsed = json.loads(raw)
-                if isinstance(parsed, list):
-                    return _dedupe_str_list([str(x).strip() for x in parsed if str(x).strip()])
-            except json.JSONDecodeError:
-                pass
-        parts = [p.strip() for p in re.split(r"[,;\n]+", raw) if p.strip()]
-        return _dedupe_str_list(parts)
-    return _dedupe_str_list([str(x).strip() for x in value if str(x).strip()])
-
-
-def _dedupe_str_list(items: Iterable[str]) -> List[str]:
-    seen = set()
-    out: List[str] = []
-    for item in items:
-        key = item.lower()
-        if key not in seen:
-            seen.add(key)
-            out.append(item)
-    return out
-
-
 class BrainStore:
     """Persistent SQLite + FTS5 + Link Graph storage for cross-project agent memory."""
 
@@ -134,99 +119,7 @@ class BrainStore:
 
     def _init_db(self) -> None:
         with self._connect() as conn:
-            conn.executescript(
-                """
-                CREATE TABLE IF NOT EXISTS memories (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    project_name TEXT NOT NULL,
-                    title TEXT NOT NULL,
-                    category TEXT NOT NULL,
-                    tags TEXT NOT NULL DEFAULT '[]',
-                    summary TEXT NOT NULL DEFAULT '',
-                    content TEXT NOT NULL DEFAULT '',
-                    code_snippet TEXT NOT NULL DEFAULT '',
-                    source_files TEXT NOT NULL DEFAULT '[]',
-                    usage_count INTEGER NOT NULL DEFAULT 0,
-                    created_at TEXT NOT NULL,
-                    updated_at TEXT NOT NULL,
-                    normalized_project TEXT NOT NULL DEFAULT '',
-                    normalized_title TEXT NOT NULL DEFAULT ''
-                );
-
-                CREATE INDEX IF NOT EXISTS idx_memories_project
-                    ON memories(normalized_project);
-                CREATE INDEX IF NOT EXISTS idx_memories_category
-                    ON memories(category);
-                CREATE INDEX IF NOT EXISTS idx_memories_proj_title
-                    ON memories(normalized_project, normalized_title);
-
-                CREATE VIRTUAL TABLE IF NOT EXISTS memories_fts USING fts5(
-                    memory_id UNINDEXED,
-                    project_norm,
-                    title_norm,
-                    category_norm,
-                    tags_norm,
-                    summary_norm,
-                    content_norm,
-                    code_norm,
-                    tokenize = 'unicode61'
-                );
-
-                CREATE TABLE IF NOT EXISTS memory_links (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    source_id INTEGER NOT NULL,
-                    target_id INTEGER NOT NULL,
-                    relation TEXT NOT NULL,
-                    note TEXT NOT NULL DEFAULT '',
-                    created_at TEXT NOT NULL,
-                    FOREIGN KEY (source_id) REFERENCES memories(id) ON DELETE CASCADE,
-                    FOREIGN KEY (target_id) REFERENCES memories(id) ON DELETE CASCADE,
-                    UNIQUE (source_id, target_id, relation)
-                );
-
-                CREATE INDEX IF NOT EXISTS idx_links_source ON memory_links(source_id);
-                CREATE INDEX IF NOT EXISTS idx_links_target ON memory_links(target_id);
-
-                CREATE TABLE IF NOT EXISTS audit_runs (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    project_name TEXT NOT NULL,
-                    target_path TEXT NOT NULL,
-                    mode TEXT NOT NULL DEFAULT 'quick',
-                    score INTEGER NOT NULL,
-                    summary_json TEXT NOT NULL DEFAULT '{}',
-                    auditors_json TEXT NOT NULL DEFAULT '[]',
-                    created_at TEXT NOT NULL
-                );
-
-                CREATE INDEX IF NOT EXISTS idx_audit_runs_project
-                    ON audit_runs(project_name, created_at DESC);
-                """
-            )
-            # DATA-01: Ordered transactional migration runner + fail-closed forward-version guard
-            cur_ver = int(conn.execute("PRAGMA user_version").fetchone()[0])
-            if cur_ver > SCHEMA_USER_VERSION:
-                raise ValueError(
-                    f"Database schema version {cur_ver} is newer than supported version {SCHEMA_USER_VERSION}; refusing to open."
-                )
-            migrations = [
-                (1, self._migrate_to_v1),
-                (2, self._migrate_to_v2),
-            ]
-            for target_ver, mig_fn in migrations:
-                if cur_ver < target_ver:
-                    mig_fn(conn)
-                    conn.execute(f"PRAGMA user_version = {target_ver}")
-                    cur_ver = target_ver
-
-    @staticmethod
-    def _migrate_to_v1(conn: sqlite3.Connection) -> None:
-        conn.execute("CREATE INDEX IF NOT EXISTS idx_memories_proj_cat ON memories(normalized_project, category)")
-
-    @staticmethod
-    def _migrate_to_v2(conn: sqlite3.Connection) -> None:
-        conn.execute(
-            "CREATE INDEX IF NOT EXISTS idx_audit_runs_project ON audit_runs(project_name, created_at DESC)"
-        )
+            init_schema_and_migrate(conn)
 
     def schema_version(self) -> int:
         with self._connect() as conn:
@@ -623,6 +516,116 @@ class BrainStore:
             ]
         return items
 
+    @staticmethod
+    def _matches_tags(item_tags: Sequence[str], tag_filters: Sequence[str]) -> bool:
+        if not tag_filters:
+            return True
+        norm_tags = [normalize_text(t) for t in item_tags]
+        return all(any(tf in nt for nt in norm_tags) for tf in tag_filters)
+
+    def _list_filtered_memories(
+        self,
+        *,
+        project_name: Optional[str],
+        cat_filter: Optional[str],
+        tag_filters: List[str],
+        limit: int,
+        include_content: bool,
+    ) -> List[Dict[str, Any]]:
+        results = self.list_memories(project_name=project_name, category=cat_filter, limit=limit * 3)
+        if include_content and results:
+            with self._connect() as conn:
+                full_items = []
+                for r in results:
+                    row = conn.execute("SELECT * FROM memories WHERE id = ?", (r["id"],)).fetchone()
+                    if row:
+                        full_items.append(self._row_to_dict(row, include_content=True))
+                results = full_items
+        if tag_filters:
+            results = [it for it in results if self._matches_tags(it["tags"], tag_filters)]
+        return results[:limit]
+
+    def _search_fts_hits(
+        self,
+        conn: sqlite3.Connection,
+        query: str,
+        *,
+        norm_proj: Optional[str],
+        cat_filter: Optional[str],
+        limit: int,
+    ) -> Tuple[List[Tuple[float, sqlite3.Row]], set]:
+        hits: List[Tuple[float, sqlite3.Row]] = []
+        seen_ids: set = set()
+        for fts_expr, penalty in ((_build_fts_query(query), 0.0), (_build_fts_or_query(query), 5.0)):
+            if not fts_expr:
+                continue
+            clauses = ["memories_fts MATCH ?"]
+            params: List[Any] = [fts_expr]
+            if norm_proj:
+                clauses.append("m.normalized_project LIKE ?")
+                params.append(f"%{norm_proj}%")
+            if cat_filter:
+                clauses.append("m.category = ?")
+                params.append(cat_filter)
+            sql = (
+                "SELECT m.*, bm25(memories_fts, 2.0, 4.0, 1.5, 3.0, 2.5, 1.0, 0.8) AS rank_score "
+                "FROM memories_fts JOIN memories m ON m.id = memories_fts.memory_id "
+                f"WHERE {' AND '.join(clauses)} "
+                "ORDER BY rank_score ASC, m.usage_count DESC, m.updated_at DESC LIMIT ?"
+            )
+            params.append(limit * 3)
+            try:
+                rows = conn.execute(sql, params).fetchall()
+            except sqlite3.OperationalError:
+                rows = []
+            for row in rows:
+                mid = int(row["id"])
+                if mid not in seen_ids:
+                    seen_ids.add(mid)
+                    hits.append((float(row["rank_score"]) + penalty, row))
+            if len(hits) >= limit:
+                break
+        return hits, seen_ids
+
+    def _search_fallback_hits(
+        self,
+        conn: sqlite3.Connection,
+        norm_q: str,
+        *,
+        norm_proj: Optional[str],
+        cat_filter: Optional[str],
+        hits: List[Tuple[float, sqlite3.Row]],
+        seen_ids: set,
+    ) -> None:
+        proj_like = f"%{norm_proj}%" if norm_proj else None
+        candidates = conn.execute(
+            "SELECT * FROM memories WHERE (? IS NULL OR normalized_project LIKE ?) "
+            "AND (? IS NULL OR category = ?) ORDER BY usage_count DESC, updated_at DESC LIMIT ?",
+            [proj_like, proj_like, cat_filter, cat_filter, FALLBACK_SCAN_CAP],
+        ).fetchall()
+        q_tokens = norm_q.split()
+        haystacks: List[Tuple[int, sqlite3.Row, str]] = []
+        for row in candidates:
+            mid = int(row["id"])
+            if mid in seen_ids:
+                continue
+            hay = normalize_text(
+                f"{row['project_name']} {row['title']} {row['tags']} {row['summary']} {row['content']} {row['code_snippet']}"
+            )
+            haystacks.append((mid, row, hay))
+            if all(tok in hay for tok in q_tokens):
+                seen_ids.add(mid)
+                hits.append((10.0, row))
+
+        if hits:
+            return
+        q_vec = _semantic_vector(norm_q)
+        for mid, row, hay in haystacks:
+            sim = _cosine_similarity(q_vec, _semantic_vector(hay))
+            if sim >= 0.14:
+                seen_ids.add(mid)
+                hits.append((20.0 - min(sim, 1.0) * 8.0, row))
+
     def search_memory(
         self,
         query: str = "",
@@ -639,114 +642,28 @@ class BrainStore:
         limit = max(1, int(limit))
 
         if not query or not query.strip():
-            results = self.list_memories(
+            return self._list_filtered_memories(
                 project_name=project_name,
-                category=cat_filter,
-                limit=limit * 3,
+                cat_filter=cat_filter,
+                tag_filters=tag_filters,
+                limit=limit,
+                include_content=include_content,
             )
-            if include_content:
-                with self._connect() as conn:
-                    full_items = []
-                    for r in results:
-                        row = conn.execute("SELECT * FROM memories WHERE id = ?", (r["id"],)).fetchone()
-                        if row:
-                            full_items.append(self._row_to_dict(row, include_content=True))
-                    results = full_items
-            if tag_filters:
-                results = [
-                    it
-                    for it in results
-                    if all(
-                        any(tf in normalize_text(t) for t in it["tags"])
-                        for tf in tag_filters
-                    )
-                ]
-            return results[:limit]
 
-        fts_and = _build_fts_query(query)
-        fts_or = _build_fts_or_query(query)
         norm_q = normalize_text(query)
-
         with self._connect() as conn:
-            hits: List[Tuple[float, sqlite3.Row]] = []
-            seen_ids = set()
-
-            for fts_expr, penalty in ((fts_and, 0.0), (fts_or, 5.0)):
-                if not fts_expr:
-                    continue
-                clauses = ["memories_fts MATCH ?"]
-                params: List[Any] = [fts_expr]
-                if norm_proj:
-                    clauses.append("m.normalized_project LIKE ?")
-                    params.append(f"%{norm_proj}%")
-                if cat_filter:
-                    clauses.append("m.category = ?")
-                    params.append(cat_filter)
-
-                sql = f"""
-                    SELECT m.*, bm25(memories_fts, 2.0, 4.0, 1.5, 3.0, 2.5, 1.0, 0.8) AS rank_score
-                    FROM memories_fts
-                    JOIN memories m ON m.id = memories_fts.memory_id
-                    WHERE {' AND '.join(clauses)}
-                    ORDER BY rank_score ASC, m.usage_count DESC, m.updated_at DESC
-                    LIMIT ?
-                """
-                params.append(limit * 3)
-                try:
-                    rows = conn.execute(sql, params).fetchall()
-                except sqlite3.OperationalError:
-                    rows = []
-                for row in rows:
-                    mid = int(row["id"])
-                    if mid not in seen_ids:
-                        seen_ids.add(mid)
-                        hits.append((float(row["rank_score"]) + penalty, row))
-                if len(hits) >= limit:
-                    break
-
-            # Substring + zero-cloud semantic fallback (bounded by FALLBACK_SCAN_CAP for scale)
-            q_vec = _semantic_vector(norm_q) if norm_q else Counter()
+            hits, seen_ids = self._search_fts_hits(
+                conn, query, norm_proj=norm_proj, cat_filter=cat_filter, limit=limit
+            )
             if len(hits) < limit and norm_q:
-                proj_like = f"%{norm_proj}%" if norm_proj else None
-                fallback_sql = (
-                    "SELECT * FROM memories "
-                    "WHERE (? IS NULL OR normalized_project LIKE ?) "
-                    "AND (? IS NULL OR category = ?) "
-                    "ORDER BY usage_count DESC, updated_at DESC LIMIT ?"
+                self._search_fallback_hits(
+                    conn, norm_q, norm_proj=norm_proj, cat_filter=cat_filter, hits=hits, seen_ids=seen_ids
                 )
-                fallback_params = [proj_like, proj_like, cat_filter, cat_filter, FALLBACK_SCAN_CAP]
-                candidates = conn.execute(fallback_sql, fallback_params).fetchall()
-                for row in candidates:
-                    mid = int(row["id"])
-                    if mid in seen_ids:
-                        continue
-                    haystack = normalize_text(
-                        f"{row['project_name']} {row['title']} {row['tags']} {row['summary']} {row['content']} {row['code_snippet']}"
-                    )
-                    if all(tok in haystack for tok in norm_q.split()):
-                        seen_ids.add(mid)
-                        hits.append((10.0, row))
-
-                if not hits:
-                    for row in candidates:
-                        mid = int(row["id"])
-                        if mid in seen_ids:
-                            continue
-                        haystack = normalize_text(
-                            f"{row['project_name']} {row['title']} {row['tags']} {row['summary']} {row['content']} {row['code_snippet']}"
-                        )
-                        sim = _cosine_similarity(q_vec, _semantic_vector(haystack))
-                        if sim >= 0.14:
-                            seen_ids.add(mid)
-                            hits.append((20.0 - min(sim, 1.0) * 8.0, row))
-
             hits.sort(key=lambda pair: pair[0])
             out: List[Dict[str, Any]] = []
             for score, row in hits:
                 item = self._row_to_dict(row, include_content=include_content)
-                if tag_filters and not all(
-                    any(tf in normalize_text(t) for t in item["tags"]) for tf in tag_filters
-                ):
+                if not self._matches_tags(item["tags"], tag_filters):
                     continue
                 item["relevance_score"] = round(-score, 4)
                 item["match_type"] = "semantic" if score >= 12.0 else "fts"
@@ -798,29 +715,7 @@ class BrainStore:
 
     def stats(self) -> Dict[str, Any]:
         with self._connect() as conn:
-            total = conn.execute("SELECT COUNT(*) FROM memories").fetchone()[0]
-            links = conn.execute("SELECT COUNT(*) FROM memory_links").fetchone()[0]
-            by_cat = {
-                r["category"]: int(r["cnt"])
-                for r in conn.execute(
-                    "SELECT category, COUNT(*) AS cnt FROM memories GROUP BY category ORDER BY cnt DESC"
-                ).fetchall()
-            }
-            by_proj = {
-                r["project_name"]: int(r["cnt"])
-                for r in conn.execute(
-                    "SELECT project_name, COUNT(*) AS cnt FROM memories GROUP BY project_name ORDER BY cnt DESC"
-                ).fetchall()
-            }
-            audit_count = conn.execute("SELECT COUNT(*) FROM audit_runs").fetchone()[0]
-        return {
-            "db_path": str(self.db_path),
-            "total_memories": int(total),
-            "total_links": int(links),
-            "total_audit_runs": int(audit_count),
-            "by_category": by_cat,
-            "by_project": by_proj,
-        }
+            return query_stats_payload(conn, self.db_path)
 
     def record_audit_run(
         self,
@@ -832,35 +727,16 @@ class BrainStore:
         summary: Dict[str, Any],
         auditors_run: Sequence[str],
     ) -> Dict[str, Any]:
-        now = utc_now_iso()
         with self._connect() as conn:
-            cur = conn.execute(
-                """
-                INSERT INTO audit_runs (
-                    project_name, target_path, mode, score, summary_json, auditors_json, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    project_name.strip() or "unknown",
-                    str(target_path),
-                    mode,
-                    int(score),
-                    json.dumps(summary, ensure_ascii=False),
-                    json.dumps(list(auditors_run), ensure_ascii=False),
-                    now,
-                ),
+            return insert_audit_run(
+                conn,
+                project_name=project_name,
+                target_path=target_path,
+                mode=mode,
+                score=score,
+                summary=summary,
+                auditors_run=auditors_run,
             )
-            rid = int(cur.lastrowid)
-        return {
-            "id": rid,
-            "project_name": project_name,
-            "target_path": str(target_path),
-            "mode": mode,
-            "score": int(score),
-            "summary": summary,
-            "auditors_run": list(auditors_run),
-            "created_at": now,
-        }
 
     def get_audit_history(
         self,
@@ -868,234 +744,26 @@ class BrainStore:
         project_name: Optional[str] = None,
         limit: int = 30,
     ) -> List[Dict[str, Any]]:
-        proj_like = f"%{project_name.strip().lower()}%" if project_name else None
-        sql = (
-            "SELECT * FROM audit_runs "
-            "WHERE (? IS NULL OR LOWER(project_name) LIKE ?) "
-            "ORDER BY id DESC LIMIT ?"
-        )
-        params: List[Any] = [proj_like, proj_like, max(1, int(limit))]
         with self._connect() as conn:
-            rows = conn.execute(sql, params).fetchall()
-        out: List[Dict[str, Any]] = []
-        for r in rows:
-            out.append({
-                "id": int(r["id"]),
-                "project_name": r["project_name"],
-                "target_path": r["target_path"],
-                "mode": r["mode"],
-                "score": int(r["score"]),
-                "summary": json.loads(r["summary_json"] or "{}"),
-                "auditors_run": json.loads(r["auditors_json"] or "[]"),
-                "created_at": r["created_at"],
-            })
-        return out
+            return query_audit_history(conn, project_name=project_name, limit=limit)
 
     def get_telemetry(self) -> Dict[str, Any]:
         """Return purely local quality & memory telemetry aggregated from brain.db."""
         with self._connect() as conn:
-            total_mem = int(conn.execute("SELECT COUNT(*) FROM memories").fetchone()[0])
-            total_links = int(conn.execute("SELECT COUNT(*) FROM memory_links").fetchone()[0])
-            total_audits = int(conn.execute("SELECT COUNT(*) FROM audit_runs").fetchone()[0])
-            cat_rows = conn.execute(
-                "SELECT category, COUNT(*) AS c FROM memories GROUP BY category ORDER BY c DESC"
-            ).fetchall()
-            top_mem_rows = conn.execute(
-                "SELECT id, project_name, title, category, usage_count, updated_at "
-                "FROM memories ORDER BY usage_count DESC, updated_at DESC LIMIT 8"
-            ).fetchall()
-            bp_count = int(
-                conn.execute("SELECT COUNT(*) FROM memories WHERE LOWER(tags) LIKE '%\"blueprint\"%'").fetchone()[0]
-            )
-            audit_rows = conn.execute(
-                "SELECT project_name, mode, score, summary_json, created_at "
-                "FROM audit_runs ORDER BY id DESC LIMIT 20"
-            ).fetchall()
-
-        severity_totals = {"critical": 0, "high": 0, "medium": 0, "low": 0, "info": 0}
-        recent_scores: List[Dict[str, Any]] = []
-        for r in audit_rows:
-            summ = json.loads(r["summary_json"] or "{}")
-            for k in severity_totals:
-                severity_totals[k] += int(summ.get(k, 0))
-            recent_scores.append({
-                "project_name": r["project_name"],
-                "mode": r["mode"],
-                "score": int(r["score"]),
-                "created_at": r["created_at"],
-            })
-
-        avg_score = (
-            round(sum(x["score"] for x in recent_scores) / len(recent_scores), 1)
-            if recent_scores
-            else None
-        )
-        return {
-            "total_memories": total_mem,
-            "total_links": total_links,
-            "total_blueprints": bp_count,
-            "total_audit_runs": total_audits,
-            "average_audit_score": avg_score,
-            "audit_severity_totals": severity_totals,
-            "categories": {r["category"]: int(r["c"]) for r in cat_rows},
-            "top_memories": [
-                {
-                    "id": int(r["id"]),
-                    "project_name": r["project_name"],
-                    "title": r["title"],
-                    "category": r["category"],
-                    "usage_count": int(r["usage_count"]),
-                    "updated_at": r["updated_at"],
-                }
-                for r in top_mem_rows
-            ],
-            "recent_audits": list(reversed(recent_scores)),
-        }
+            return query_telemetry_payload(conn)
 
     def export_json(self, output_path: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
         with self._connect() as conn:
-            memories = [
-                self._row_to_dict(r, include_content=True)
-                for r in conn.execute("SELECT * FROM memories ORDER BY id ASC").fetchall()
-            ]
-            links = [
-                dict(r)
-                for r in conn.execute(
-                    "SELECT source_id, target_id, relation, note, created_at FROM memory_links ORDER BY id ASC"
-                ).fetchall()
-            ]
-        payload = {
-            "schema_version": 1,
-            "exported_at": utc_now_iso(),
-            "memories": memories,
-            "links": links,
-        }
-        if output_path is not None:
-            p = Path(output_path).expanduser().resolve()
-            p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
-        return payload
+            return build_export_payload(self, conn, output_path=output_path)
 
     def import_json(self, source: Union[str, Path, Dict[str, Any]]) -> Dict[str, int]:
         """Validate entire JSON payload upfront and apply atomically (DATA-03)."""
-        if isinstance(source, dict):
-            payload = source
-        else:
-            payload = json.loads(Path(source).expanduser().resolve().read_text(encoding="utf-8"))
-
-        if not isinstance(payload, dict):
-            raise ValueError("Import payload must be a JSON object.")
-        sv = payload.get("schema_version", 1)
-        if sv not in (1, 2):
-            raise ValueError(f"Unsupported import schema_version: {sv}")
-
-        memories_in = payload.get("memories", [])
-        links_in = payload.get("links", [])
-        if not isinstance(memories_in, list) or not isinstance(links_in, list):
-            raise ValueError("'memories' and 'links' must be lists.")
-
-        # Pre-validate ALL records before mutating live database (all-or-nothing)
-        validated_mems: List[Dict[str, Any]] = []
-        for idx, m in enumerate(memories_in):
-            if not isinstance(m, dict):
-                raise ValueError(f"Memory entry #{idx} must be an object.")
-            proj = str(m.get("project_name") or "").strip()
-            ttl = str(m.get("title") or "").strip()
-            if not proj or not ttl:
-                raise ValueError(f"Memory entry #{idx} missing required 'project_name' or 'title'.")
-            cat = self._validate_category(str(m.get("category") or ""))
-            validated_mems.append({
-                "old_id": m.get("id"),
-                "project_name": proj,
-                "title": ttl,
-                "category": cat,
-                "summary": str(m.get("summary") or ""),
-                "content": str(m.get("content") or ""),
-                "code_snippet": str(m.get("code_snippet") or ""),
-                "tags": normalize_list(m.get("tags", []))[:MAX_TAGS_COUNT],
-                "source_files": normalize_list(m.get("source_files", []))[:MAX_SOURCE_FILES_COUNT],
-            })
-
-        for idx, lk in enumerate(links_in):
-            if not isinstance(lk, dict) or "source_id" not in lk or "target_id" not in lk:
-                raise ValueError(f"Link entry #{idx} missing 'source_id' or 'target_id'.")
-            rel = str(lk.get("relation", "related_to")).strip().lower()
-            if rel not in VALID_RELATIONS:
-                raise ValueError(f"Link entry #{idx} has invalid relation '{rel}'.")
-
-        id_map: Dict[int, int] = {}
-        created = 0
-        updated = 0
-        links_imported = 0
-        now = utc_now_iso()
-
+        validated_mems, links_in = validate_import_payload(
+            source,
+            validate_category_fn=self._validate_category,
+            valid_relations=VALID_RELATIONS,
+            max_tags=MAX_TAGS_COUNT,
+            max_files=MAX_SOURCE_FILES_COUNT,
+        )
         with self._connect() as conn:
-            for m in validated_mems:
-                norm_proj = normalize_text(m["project_name"])
-                norm_title = normalize_text(m["title"])
-                summary = _redact_write_secrets(m["summary"])
-                content = _redact_write_secrets(m["content"])
-                code_snip = _redact_write_secrets(m["code_snippet"])
-                dup = self._find_duplicate(conn, norm_proj, norm_title, m["category"], summary)
-                if dup is not None:
-                    merged_tags = _dedupe_str_list(normalize_list(dup["tags"]) + m["tags"])
-                    merged_files = _dedupe_str_list(normalize_list(dup["source_files"]) + m["source_files"])
-                    conn.execute(
-                        """
-                        UPDATE memories
-                        SET title = ?, category = ?, tags = ?, summary = ?, content = ?,
-                            code_snippet = ?, source_files = ?, updated_at = ?, normalized_title = ?
-                        WHERE id = ?
-                        """,
-                        (
-                            m["title"], m["category"], json.dumps(merged_tags, ensure_ascii=False),
-                            summary or dup["summary"], content or dup["content"],
-                            code_snip if code_snip.strip() else dup["code_snippet"],
-                            json.dumps(merged_files, ensure_ascii=False), now, norm_title, dup["id"],
-                        ),
-                    )
-                    row = conn.execute("SELECT * FROM memories WHERE id = ?", (dup["id"],)).fetchone()
-                    new_id = int(dup["id"])
-                    updated += 1
-                else:
-                    cur = conn.execute(
-                        """
-                        INSERT INTO memories (
-                            project_name, title, category, tags, summary, content,
-                            code_snippet, source_files, usage_count, created_at, updated_at,
-                            normalized_project, normalized_title
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)
-                        """,
-                        (
-                            m["project_name"], m["title"], m["category"],
-                            json.dumps(m["tags"], ensure_ascii=False), summary, content, code_snip,
-                            json.dumps(m["source_files"], ensure_ascii=False), now, now, norm_proj, norm_title,
-                        ),
-                    )
-                    new_id = int(cur.lastrowid)
-                    row = conn.execute("SELECT * FROM memories WHERE id = ?", (new_id,)).fetchone()
-                    created += 1
-                self._sync_fts(conn, self._row_to_dict(row, include_content=True))
-                if m["old_id"] is not None:
-                    id_map[int(m["old_id"])] = new_id
-
-            for lk in links_in:
-                src = id_map.get(int(lk["source_id"]))
-                dst = id_map.get(int(lk["target_id"]))
-                if src and dst and src != dst:
-                    rel = str(lk.get("relation", "related_to")).strip().lower()
-                    conn.execute(
-                        """
-                        INSERT INTO memory_links (source_id, target_id, relation, note, created_at)
-                        VALUES (?, ?, ?, ?, ?)
-                        ON CONFLICT(source_id, target_id, relation) DO UPDATE SET note = excluded.note
-                        """,
-                        (src, dst, rel, str(lk.get("note") or "").strip(), now),
-                    )
-                    links_imported += 1
-
-        return {
-            "created": created,
-            "updated": updated,
-            "links_imported": links_imported,
-        }
+            return apply_import_records(self, conn, validated_mems, links_in)

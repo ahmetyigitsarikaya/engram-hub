@@ -21,6 +21,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from memory.brain_store import VALID_CATEGORIES, VALID_RELATIONS, BrainStore
+from memory.path_policy import validate_workspace_path
 
 def _read_canonical_version() -> str:
     vf = REPO_ROOT / "VERSION"
@@ -273,37 +274,8 @@ def _error_response(req_id: Any, code: int, message: str) -> Dict[str, Any]:
     return {"jsonrpc": "2.0", "id": req_id, "error": {"code": code, "message": message}}
 
 
-_SENSITIVE_DIR_NAMES = {".ssh", ".aws", ".gnupg", ".kube", ".azure", ".gcloud"}
-
-
 def _validate_target_path(raw_path: str) -> Path:
-    import os as _os
-
-    if not raw_path or not isinstance(raw_path, str):
-        raise ValueError("Target path must be a non-empty string.")
-    p = Path(raw_path).expanduser().resolve()
-    if not p.exists():
-        raise ValueError(f"Target path does not exist: {p}")
-
-    # SEC-08: Block sensitive credential/system directories
-    home = Path.home().resolve()
-    for part in p.parts:
-        if part.lower() in _SENSITIVE_DIR_NAMES:
-            raise ValueError(f"Access to sensitive directory '{part}' is blocked.")
-    for blocked in (Path("/etc"), Path("/proc"), Path("/sys"), home / ".ssh", home / ".aws"):
-        try:
-            b_res = blocked.resolve()
-            if p == b_res or p.is_relative_to(b_res):
-                raise ValueError(f"Access to restricted path '{p}' is blocked.")
-        except OSError:
-            continue
-
-    allow_env = _os.environ.get("ENGRAM_ALLOWED_ROOTS", "").strip()
-    if allow_env:
-        allowed = [Path(r.strip()).expanduser().resolve() for r in allow_env.split(_os.pathsep) if r.strip()]
-        if allowed and not any(p == root or p.is_relative_to(root) for root in allowed):
-            raise ValueError(f"Path `{p}` is outside ENGRAM_ALLOWED_ROOTS boundary.")
-    return p
+    return validate_workspace_path(raw_path, must_exist=True)
 
 
 def _dispatch_tool(store: BrainStore, name: str, args: Dict[str, Any]) -> Dict[str, Any]:

@@ -73,6 +73,7 @@ exclude = [
 "LICENSE" = "engram_hub/_bundle/LICENSE"
 "THIRD_PARTY_LICENSES.md" = "engram_hub/_bundle/THIRD_PARTY_LICENSES.md"
 "engram_cli.py" = "engram_hub/_bundle/engram_cli.py"
+"installer_adapters.py" = "engram_hub/_bundle/installer_adapters.py"
 "installer_core.py" = "engram_hub/_bundle/installer_core.py"
 "install.py" = "engram_hub/_bundle/install.py"
 "update.py" = "engram_hub/_bundle/update.py"

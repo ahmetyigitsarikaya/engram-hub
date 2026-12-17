@@ -17,6 +17,7 @@ Works with ZERO `git` installation using pure Python stdlib (`urllib`, `zipfile`
 from __future__ import annotations
 
 import hashlib
+import http.client
 import ipaddress
 import json
 import os
@@ -41,16 +42,29 @@ from installer_core import (
     write_json_clean,
 )
 
-MAX_DOWNLOAD_BYTES = 50 * 1024 * 1024        # 50 MB streaming download ceiling
-MAX_ZIP_UNCOMPRESSED_BYTES = 100 * 1024 * 1024  # 100 MB safety ceiling
-MAX_ZIP_FILE_COUNT = 2000                    # Max files extracted per archive
-MAX_SINGLE_FILE_BYTES = 10 * 1024 * 1024     # 10 MB per extracted file
-MAX_PATH_DEPTH = 16                          # Max nested folder depth
-TRUSTED_GITHUB_TOKEN_HOSTS: Set[str] = {
-    "api.github.com",
-    "raw.githubusercontent.com",
-    "codeload.github.com",
-}
+from hub.backend.http_transport import (
+    MAX_DOWNLOAD_BYTES,
+    MAX_PATH_DEPTH,
+    MAX_SINGLE_FILE_BYTES,
+    MAX_ZIP_FILE_COUNT,
+    MAX_ZIP_UNCOMPRESSED_BYTES,
+    TRUSTED_GITHUB_TOKEN_HOSTS,
+    _PinnedHTTPHandler,
+    _PinnedHTTPSHandler,
+    _SafeRedirectHandler,
+    _configured_local_hosts,
+    _get_cache_path,
+    _is_forbidden_ip,
+    _load_http_cache,
+    _save_http_cache,
+    fetch_url_bytes as _http_fetch_url_bytes,
+    is_newer_version,
+    parse_version_tuple,
+    resolve_and_validate_url as _http_resolve_and_validate_url,
+    safe_extract_zip,
+    validate_remote_url as _http_validate_remote_url,
+)
+
 CORE_UPDATE_ENTRIES = (
     "VERSION",
     "AGENTS.md",
@@ -59,6 +73,7 @@ CORE_UPDATE_ENTRIES = (
     "pyproject.toml",
     "engram_cli.py",
     "engram_hub",
+    "installer_adapters.py",
     "installer_core.py",
     "install.py",
     "update.py",
@@ -157,31 +172,17 @@ def save_hub_config(repo_root: Path, updates: Dict[str, Any], *, home_dir: Optio
     return cfg
 
 
-def _get_cache_path(home_dir: Optional[Path] = None) -> Path:
-    return get_brain_dir(home_dir) / "cache" / "http_cache.json"
-
-
-def _load_http_cache(home_dir: Optional[Path] = None) -> Dict[str, Any]:
-    p = _get_cache_path(home_dir)
-    return read_json_safe(p) if p.exists() else {}
-
-
-def _save_http_cache(cache: Dict[str, Any], home_dir: Optional[Path] = None) -> None:
-    write_json_clean(_get_cache_path(home_dir), cache, create_backup=False)
-
-
-def _is_forbidden_ip(ip_str: str) -> bool:
-    try:
-        ip = ipaddress.ip_address(ip_str.split("%", 1)[0])
-    except ValueError:
-        return True
-    return bool(
-        ip.is_private
-        or ip.is_loopback
-        or ip.is_link_local
-        or ip.is_multicast
-        or ip.is_reserved
-        or ip.is_unspecified
+def resolve_and_validate_url(
+    url: str,
+    *,
+    allow_local_hosts: Optional[Set[str]] = None,
+    require_https: bool = True,
+) -> Tuple[str, Optional[str]]:
+    return _http_resolve_and_validate_url(
+        url,
+        allow_local_hosts=allow_local_hosts,
+        require_https=require_https,
+        getaddrinfo_fn=socket.getaddrinfo,
     )
 
 
@@ -191,70 +192,12 @@ def validate_remote_url(
     allow_local_hosts: Optional[Set[str]] = None,
     require_https: bool = True,
 ) -> str:
-    """Strictly validate remote HTTP(S) URLs against SSRF, credentials-in-URL, and private IPs."""
-    parsed = urllib.parse.urlparse(url)
-    host = (parsed.hostname or "").lower()
-    allowed_local = {h.lower() for h in (allow_local_hosts or set())}
-    is_explicit_local = host in allowed_local
-
-    if parsed.username or parsed.password:
-        raise ValueError("Credentials embedded in URL are not permitted.")
-    if not host:
-        raise ValueError(f"Invalid URL (missing hostname): {url}")
-    if require_https and not is_explicit_local:
-        if parsed.scheme != "https":
-            raise ValueError(f"Only HTTPS URLs are permitted (got '{parsed.scheme}'): {url}")
-    elif parsed.scheme not in ("http", "https"):
-        raise ValueError(f"Unsupported URL scheme: {parsed.scheme}")
-
-    if not is_explicit_local:
-        # Block direct IP literals and resolved private/loopback/metadata addresses
-        try:
-            ipaddress.ip_address(host)
-            if _is_forbidden_ip(host):
-                raise ValueError(f"Blocked private/loopback/metadata IP destination: {host}")
-        except ValueError as ip_exc:
-            if "Blocked private" in str(ip_exc):
-                raise
-            try:
-                infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80), type=socket.SOCK_STREAM)
-            except OSError as dns_exc:
-                raise ValueError(f"Unable to resolve host '{host}': {dns_exc}") from dns_exc
-            for info in infos:
-                addr = info[4][0]
-                if _is_forbidden_ip(addr):
-                    raise ValueError(f"Blocked destination '{host}' resolving to private/internal IP {addr}")
-    return url
-
-
-def _configured_local_hosts(cfg: Optional[Dict[str, Any]]) -> Set[str]:
-    hosts: Set[str] = set()
-    if not cfg:
-        return hosts
-    for key in ("api_base", "raw_base"):
-        val = str(cfg.get(key) or "")
-        if val:
-            h = (urllib.parse.urlparse(val).hostname or "").lower()
-            if h in ("127.0.0.1", "localhost", "::1"):
-                hosts.add(h)
-    return hosts
-
-
-class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
-    def __init__(self, *, token_hosts: Set[str], allow_local_hosts: Set[str]) -> None:
-        self._token_hosts = token_hosts
-        self._allow_local_hosts = allow_local_hosts
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        resolved = urllib.parse.urljoin(req.full_url, newurl)
-        validate_remote_url(resolved, allow_local_hosts=self._allow_local_hosts, require_https=True)
-        new_req = super().redirect_request(req, fp, code, msg, headers, resolved)
-        if new_req is not None:
-            new_host = (urllib.parse.urlparse(resolved).hostname or "").lower()
-            if new_host not in self._token_hosts:
-                new_req.remove_header("Authorization")
-                new_req.unredirected_hdrs.pop("Authorization", None)
-        return new_req
+    return _http_validate_remote_url(
+        url,
+        allow_local_hosts=allow_local_hosts,
+        require_https=require_https,
+        getaddrinfo_fn=socket.getaddrinfo,
+    )
 
 
 def fetch_url_bytes(
@@ -268,174 +211,18 @@ def fetch_url_bytes(
     allow_local_hosts: Optional[Set[str]] = None,
     trusted_token_hosts: Optional[Set[str]] = None,
 ) -> Tuple[bytes, Dict[str, Any]]:
-    """
-    Fetch bytes from an HTTP(S) URL with strict SSRF validation, host-scoped
-    GitHub Bearer token attachment, redirect credential stripping, streaming
-    byte ceiling, and optional ETag cache.
-    """
-    local_hosts = set(allow_local_hosts or set())
-    parsed_initial = urllib.parse.urlparse(url)
-    host = (parsed_initial.hostname or "").lower()
-    validate_remote_url(url, allow_local_hosts=local_hosts, require_https=True)
-
-    token_hosts = set(TRUSTED_GITHUB_TOKEN_HOSTS)
-    if trusted_token_hosts:
-        token_hosts |= {h.lower() for h in trusted_token_hosts}
-
-    headers = {
-        "User-Agent": _current_user_agent(),
-        "Accept": "application/vnd.github+json, application/octet-stream, */*",
-    }
-    # SEC-01: Attach GitHub Bearer token ONLY to explicitly trusted GitHub hosts
-    if token.strip() and host in token_hosts:
-        headers["Authorization"] = f"Bearer {token.strip()}"
-
-    cache = _load_http_cache(home_dir) if use_etag_cache else {}
-    cached_entry = cache.get(url) if use_etag_cache else None
-    if cached_entry and cached_entry.get("etag"):
-        headers["If-None-Match"] = cached_entry["etag"]
-
-    req = urllib.request.Request(url, headers=headers)
-    opener = urllib.request.build_opener(
-        _SafeRedirectHandler(token_hosts=token_hosts, allow_local_hosts=local_hosts)
+    return _http_fetch_url_bytes(
+        url,
+        token=token,
+        use_etag_cache=use_etag_cache,
+        home_dir=home_dir,
+        timeout=timeout,
+        max_bytes=max_bytes,
+        allow_local_hosts=allow_local_hosts,
+        trusted_token_hosts=trusted_token_hosts,
+        getaddrinfo_fn=socket.getaddrinfo,
+        user_agent=_current_user_agent(),
     )
-    try:
-        with opener.open(req, timeout=timeout) as resp:
-            cl = resp.headers.get("Content-Length")
-            if cl and cl.isdigit() and int(cl) > max_bytes:
-                raise ValueError(f"Remote response exceeds maximum allowed size ({max_bytes} bytes).")
-
-            chunks: List[bytes] = []
-            total = 0
-            while True:
-                chunk = resp.read(65536)
-                if not chunk:
-                    break
-                total += len(chunk)
-                if total > max_bytes:
-                    raise ValueError(f"Remote response exceeded streaming size ceiling ({max_bytes} bytes).")
-                chunks.append(chunk)
-            data = b"".join(chunks)
-
-            etag = resp.headers.get("ETag", "")
-            meta = {"status": resp.status, "etag": etag, "from_cache": False}
-            if use_etag_cache and etag and len(data) <= 2 * 1024 * 1024:
-                try:
-                    cache[url] = {"etag": etag, "body": data.decode("utf-8")}
-                    _save_http_cache(cache, home_dir)
-                except UnicodeDecodeError:
-                    pass
-            return data, meta
-    except urllib.error.HTTPError as exc:
-        if exc.code == 304 and cached_entry and "body" in cached_entry:
-            return cached_entry["body"].encode("utf-8"), {
-                "status": 304,
-                "etag": cached_entry.get("etag", ""),
-                "from_cache": True,
-            }
-        raise
-
-
-def parse_version_tuple(v: str) -> Tuple[int, ...]:
-    cleaned = v.strip().lstrip("vV")
-    nums = [int(x) for x in re.findall(r"\d+", cleaned)]
-    return tuple(nums) if nums else (0, 0, 0)
-
-
-def is_newer_version(remote: str, local: str) -> bool:
-    r = parse_version_tuple(remote)
-    l = parse_version_tuple(local)
-    max_len = max(len(r), len(l))
-    r_pad = r + (0,) * (max_len - len(r))
-    l_pad = l + (0,) * (max_len - len(l))
-    return r_pad > l_pad
-
-
-# ---------------------------------------------------------------------------
-# Safe Zip Extraction (Zip-Slip & Size Bomb Guard)
-# ---------------------------------------------------------------------------
-
-
-def safe_extract_zip(
-    zip_path: Path,
-    dest_dir: Path,
-    *,
-    subpath: str = "",
-    strip_top_dir: bool = True,
-) -> List[str]:
-    """
-    Safely extract a zip archive (or only a specific subpath inside it) into dest_dir.
-    Protects against zip-slip (`../`) and zip bombs.
-    """
-    dest_dir = dest_dir.resolve()
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    sub_norm = subpath.strip("/").replace("\\", "/")
-
-    extracted: List[str] = []
-    total_bytes = 0
-
-    with zipfile.ZipFile(zip_path, "r") as zf:
-        names = [info.filename for info in zf.infolist() if not info.is_dir()]
-        top_prefix = ""
-        if strip_top_dir and names:
-            first_segments = {n.split("/", 1)[0] for n in names if "/" in n}
-            if len(first_segments) == 1:
-                top_prefix = next(iter(first_segments)) + "/"
-
-        for info in zf.infolist():
-            if info.is_dir():
-                continue
-            raw_name = info.filename.replace("\\", "/")
-            if top_prefix and raw_name.startswith(top_prefix):
-                rel = raw_name[len(top_prefix) :]
-            else:
-                rel = raw_name
-
-            if sub_norm:
-                if rel == sub_norm:
-                    rel = Path(rel).name
-                elif rel.startswith(sub_norm + "/"):
-                    rel = rel[len(sub_norm) + 1 :]
-                else:
-                    continue
-
-            rel_clean = rel.lstrip("/")
-            if not rel_clean:
-                continue
-
-            if len(Path(rel_clean).parts) > MAX_PATH_DEPTH:
-                raise ValueError(f"Archive path exceeds maximum nesting depth ({MAX_PATH_DEPTH}): {rel_clean}")
-            if len(extracted) >= MAX_ZIP_FILE_COUNT:
-                raise ValueError(f"Archive exceeds maximum safe file count ({MAX_ZIP_FILE_COUNT}).")
-            if info.file_size > MAX_SINGLE_FILE_BYTES:
-                raise ValueError(f"Single file exceeds maximum safe size (10 MB): {rel_clean}")
-
-            target_path = (dest_dir / rel_clean).resolve()
-            if not target_path.is_relative_to(dest_dir):
-                raise ValueError(f"Zip-slip path traversal blocked: {info.filename}")
-
-            total_bytes += info.file_size
-            if total_bytes > MAX_ZIP_UNCOMPRESSED_BYTES:
-                raise ValueError("Archive exceeds maximum safe uncompressed size limit (100 MB).")
-
-            target_path.parent.mkdir(parents=True, exist_ok=True)
-            written = 0
-            with zf.open(info, "r") as src, open(target_path, "wb") as dst:
-                while True:
-                    buf = src.read(65536)
-                    if not buf:
-                        break
-                    written += len(buf)
-                    if written > MAX_SINGLE_FILE_BYTES or (total_bytes - info.file_size + written) > MAX_ZIP_UNCOMPRESSED_BYTES:
-                        raise ValueError("Archive decompressed size exceeded safe streaming limit.")
-                    dst.write(buf)
-            extracted.append(rel_clean)
-
-    if not extracted:
-        raise ValueError(
-            f"No files found in archive" + (f" matching subpath '{sub_norm}'" if sub_norm else "")
-        )
-    return extracted
 
 
 # ---------------------------------------------------------------------------
@@ -748,6 +535,74 @@ def _restore_snapshot(snapshot_dir: Path, repo_root: Path) -> None:
         _copy_entry(item, repo_root / item.name)
 
 
+def _sync_official_skills(extract_dir: Path, repo_root: Path, new_version: str) -> None:
+    rel_skills = extract_dir / "skills"
+    if not rel_skills.exists():
+        return
+    skills_root = repo_root / "skills"
+    skills_root.mkdir(parents=True, exist_ok=True)
+    manifest_path = skills_root / ".engram_official_manifest.json"
+    prev_official: Set[str] = set()
+    if manifest_path.is_file():
+        prev_data = read_json_safe(manifest_path)
+        if isinstance(prev_data.get("skills"), list):
+            prev_official = {str(x) for x in prev_data["skills"]}
+
+    new_official: Set[str] = set()
+    for sk_dir in sorted(rel_skills.iterdir()):
+        if sk_dir.is_dir() and not sk_dir.name.startswith("community-"):
+            _copy_entry(sk_dir, skills_root / sk_dir.name)
+            new_official.add(sk_dir.name)
+
+    for stale in sorted(prev_official - new_official):
+        stale_dir = skills_root / stale
+        if stale_dir.is_dir() and not stale.startswith("community-"):
+            shutil.rmtree(stale_dir, ignore_errors=True)
+
+    write_json_clean(manifest_path, {"version": new_version, "skills": sorted(new_official)}, create_backup=False)
+
+
+def _create_pre_update_backups(
+    repo_root: Path,
+    old_version: str,
+    home_dir: Optional[Path],
+) -> Tuple[Path, Optional[Path]]:
+    slug = timestamp_slug()
+    backups_root = get_brain_dir(home_dir) / "backups"
+    rollback_dir = backups_root / f"rollback-{old_version}-{slug}"
+    _snapshot_core(repo_root, rollback_dir)
+
+    brain_db = get_brain_dir(home_dir) / "brain.db"
+    db_backup: Optional[Path] = None
+    if brain_db.exists():
+        from memory.semantic_search import backup_sqlite_db, rotate_backups
+
+        db_backup = backups_root / f"brain.pre-self-update-{slug}.db"
+        backup_sqlite_db(brain_db, db_backup)
+        rotate_backups(backups_root, keep=10)
+    return rollback_dir, db_backup
+
+
+def _apply_extracted_update(
+    extract_dir: Path,
+    repo_root: Path,
+    new_version: str,
+    *,
+    home_dir: Optional[Path],
+    inject_failure: bool,
+) -> Dict[str, Any]:
+    for name in CORE_UPDATE_ENTRIES:
+        src = extract_dir / name
+        if src.exists():
+            _copy_entry(src, repo_root / name)
+    _sync_official_skills(extract_dir, repo_root, new_version)
+    if inject_failure:
+        raise RuntimeError("Simulated mid-update failure for rollback verification")
+    if read_repo_version(repo_root) != new_version:
+        raise RuntimeError("Post-update VERSION verification mismatch.")
+    return update_installation(repo_root, home_dir=home_dir)
+
+
 def perform_self_update(
     repo_root: Path,
     *,
@@ -763,7 +618,6 @@ def perform_self_update(
     """
     repo_root = repo_root.resolve()
     cfg = load_hub_config(repo_root, home_dir=home_dir)
-    local_hosts = _configured_local_hosts(cfg)
     old_version = read_repo_version(repo_root)
 
     rel_info = None
@@ -782,13 +636,12 @@ def perform_self_update(
             "zipball_url": zipball_url,
         }
 
-    # 1. Download & verify zipball in temp directory
     data, _meta = fetch_url_bytes(
         zipball_url,
         token=cfg.get("github_token", ""),
         home_dir=home_dir,
         timeout=60,
-        allow_local_hosts=local_hosts,
+        allow_local_hosts=_configured_local_hosts(cfg),
     )
     archive_sha256 = hashlib.sha256(data).hexdigest()
 
@@ -798,52 +651,19 @@ def perform_self_update(
         zip_file.write_bytes(data)
         extract_dir = tmp_path / "extracted"
         safe_extract_zip(zip_file, extract_dir, strip_top_dir=True)
-
         if not (extract_dir / "VERSION").exists():
             raise ValueError("Downloaded release archive is missing VERSION file; aborting update.")
-
         new_version = read_repo_version(extract_dir)
+        rollback_dir, db_backup = _create_pre_update_backups(repo_root, old_version, home_dir)
 
-        # 2. Create full rollback snapshot + brain.db backup under ~/.agent-brain/backups/
-        slug = timestamp_slug()
-        backups_root = get_brain_dir(home_dir) / "backups"
-        rollback_dir = backups_root / f"rollback-{old_version}-{slug}"
-        _snapshot_core(repo_root, rollback_dir)
-
-        brain_db = get_brain_dir(home_dir) / "brain.db"
-        db_backup = None
-        if brain_db.exists():
-            db_backup = backups_root / f"brain.pre-self-update-{slug}.db"
-            from memory.semantic_search import backup_sqlite_db, rotate_backups
-
-            backup_sqlite_db(brain_db, db_backup)
-            rotate_backups(backups_root, keep=10)
-
-        # 3. Apply update atomically with automatic rollback on any error
         try:
-            for name in CORE_UPDATE_ENTRIES:
-                src = extract_dir / name
-                if src.exists():
-                    _copy_entry(src, repo_root / name)
-
-            # Update official skills contained in the release WITHOUT deleting user's custom external skills
-            rel_skills = extract_dir / "skills"
-            if rel_skills.exists():
-                (repo_root / "skills").mkdir(parents=True, exist_ok=True)
-                for sk_dir in rel_skills.iterdir():
-                    if sk_dir.is_dir():
-                        _copy_entry(sk_dir, repo_root / "skills" / sk_dir.name)
-
-            if _inject_failure_after_copy:
-                raise RuntimeError("Simulated mid-update failure for rollback verification")
-
-            # Verify updated VERSION matches archive
-            if read_repo_version(repo_root) != new_version:
-                raise RuntimeError("Post-update VERSION verification mismatch.")
-
-            # Refresh Antigravity sync if previously installed
-            sync_res = update_installation(repo_root, home_dir=home_dir)
-
+            sync_res = _apply_extracted_update(
+                extract_dir,
+                repo_root,
+                new_version,
+                home_dir=home_dir,
+                inject_failure=_inject_failure_after_copy,
+            )
             return {
                 "ok": True,
                 "old_version": old_version,

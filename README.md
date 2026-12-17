@@ -2,7 +2,7 @@
 
 Local-first hub for **AI agent skills (`SKILL.md`)**, **persistent SQLite FTS5 memory (Model Context Protocol / MCP)**, **multi-agent workflow orchestration**, and **zero-git GitHub installs** — built for [Antigravity](https://github.com/ahmetyigitsarikaya/engram-hub) with pre-install static security scanning.
 
-[![Version](https://img.shields.io/badge/version-v2.2.2-111317?style=flat-square&labelColor=08090B)](https://github.com/ahmetyigitsarikaya/engram-hub/releases/tag/v2.2.2)
+[![Version](https://img.shields.io/badge/version-v2.2.3-111317?style=flat-square&labelColor=08090B)](https://github.com/ahmetyigitsarikaya/engram-hub/releases/tag/v2.2.3)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22C55E?style=flat-square&labelColor=08090B)](./LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-38BDF8?style=flat-square&labelColor=08090B)](./requirements.txt)
 [![MCP 2025-03-26](https://img.shields.io/badge/MCP-2025--03--26%20stdio-F4F5F7?style=flat-square&labelColor=08090B)](./memory/mcp_server.py)
@@ -117,7 +117,7 @@ python engram_cli.py export-ide --ide cursor --profile all # Export rules for Cu
 ```text
 engram-hub/
 ├── AGENTS.md                       # Compact global rules & two-layer routing pointer
-├── VERSION                         # Semantic version (2.2.2)
+├── VERSION                         # Semantic version (2.2.3)
 ├── pyproject.toml                  # PEP 621 PyPI package & `engram-hub` CLI entrypoint
 ├── engram_cli.py                   # Unified CLI (scan, audit, recommend, profile, brain, hub, hook, export-ide)
 ├── installer_core.py               # Pure-Python install, update, profile, doctor & uninstall engine

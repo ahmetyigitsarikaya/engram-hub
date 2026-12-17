@@ -205,3 +205,18 @@ def restore_sqlite_db(backup_path: Union[str, Path], target_db_path: Union[str, 
 
     res = backup_sqlite_db(bak, target)
     return {"ok": True, "restored_to": res["backup_path"], "memories_count": count, "integrity": "ok"}
+
+
+__all__ = [
+    "CONCEPT_CLUSTERS",
+    "TR_CHAR_MAP",
+    "backup_sqlite_db",
+    "build_fts_or_query",
+    "build_fts_query",
+    "cosine_similarity",
+    "normalize_text",
+    "redact_write_secrets",
+    "restore_sqlite_db",
+    "rotate_backups",
+    "semantic_vector",
+]

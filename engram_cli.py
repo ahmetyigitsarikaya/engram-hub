@@ -29,77 +29,81 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 
+def _read_version() -> str:
+    ver_file = REPO_ROOT / "VERSION"
+    return ver_file.read_text(encoding="utf-8").strip() if ver_file.exists() else "2.2.2"
+
+
+def _run_hub(rest: list[str]) -> int:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("_engram_hub_launcher", REPO_ROOT / "hub.py")
+    if spec is None or spec.loader is None:
+        raise RuntimeError("Unable to load hub.py")
+    hub_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(hub_mod)
+    return int(hub_mod.main(rest))
+
+
+def _run_profile(rest: list[str]) -> int:
+    from installer_core import discover_profiles, load_install_state, update_installation
+
+    p = argparse.ArgumentParser(prog="engram_cli.py profile")
+    sub = p.add_subparsers(dest="subcmd", required=True)
+    sub.add_parser("list")
+    p_set = sub.add_parser("set")
+    p_set.add_argument("name")
+    parsed = p.parse_args(rest)
+    if parsed.subcmd == "list":
+        profs = discover_profiles(REPO_ROOT)
+        st = load_install_state()
+        active = st.get("active_profile", "all") if st else None
+        print(json.dumps({"active_profile": active, "profiles": profs}, indent=2, ensure_ascii=False))
+        return 0
+    res = update_installation(REPO_ROOT, profile=parsed.name)
+    print(json.dumps(res, indent=2, ensure_ascii=False))
+    return 0 if res.get("ok") else 1
+
+
+def _dispatch_module(module_path: str, rest: list[str]) -> int:
+    import importlib
+
+    mod = importlib.import_module(module_path)
+    return int(mod.main(rest))
+
+
+_SIMPLE_COMMANDS = {
+    "scan": "tools.project_scanner",
+    "audit": "tools.audit_runner",
+    "recommend": "tools.stack_recommender",
+    "blueprint": "tools.blueprint_manager",
+    "brain": "memory.memory_cli",
+    "hook": "tools.git_hooks",
+    "export-ide": "tools.ide_exporter",
+    "install": "install",
+    "update": "update",
+}
+
+
 def main(argv: list[str] | None = None) -> int:
     args_list = list(sys.argv[1:] if argv is None else argv)
+    ver = _read_version()
     if not args_list or args_list[0] in ("-h", "--help"):
-        print(__doc__.strip())
+        print(__doc__.strip().replace("v2.1.0", f"v{ver}"))
         return 0
     if args_list[0] in ("-v", "--version"):
-        ver_file = REPO_ROOT / "VERSION"
-        ver = ver_file.read_text(encoding="utf-8").strip() if ver_file.exists() else "2.1.3"
         print(f"engram-hub v{ver}")
         return 0
 
     cmd, rest = args_list[0], args_list[1:]
-
-    if cmd == "scan":
-        from tools.project_scanner import main as scan_main
-        return scan_main(rest)
-    if cmd == "audit":
-        from tools.audit_runner import main as audit_main
-        return audit_main(rest)
-    if cmd == "recommend":
-        from tools.stack_recommender import main as rec_main
-        return rec_main(rest)
-    if cmd == "blueprint":
-        from tools.blueprint_manager import main as bp_main
-        return bp_main(rest)
-    if cmd == "brain":
-        from memory.memory_cli import main as brain_main
-        return brain_main(rest)
-    if cmd == "hub":
-        import importlib.util
-
-        spec = importlib.util.spec_from_file_location("_engram_hub_launcher", REPO_ROOT / "hub.py")
-        if spec is None or spec.loader is None:
-            raise RuntimeError("Unable to load hub.py")
-        hub_mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(hub_mod)
-        return int(hub_mod.main(rest))
-    if cmd == "hook":
-        from tools.git_hooks import main as hook_main
-        return hook_main(rest)
-    if cmd == "export-ide":
-        from tools.ide_exporter import main as exp_main
-        return exp_main(rest)
-    if cmd == "install":
-        from install import main as inst_main
-        return inst_main(rest)
+    if cmd in _SIMPLE_COMMANDS:
+        return _dispatch_module(_SIMPLE_COMMANDS[cmd], rest)
     if cmd == "doctor":
-        from install import main as inst_main
-        return inst_main(["--doctor", *rest])
-    if cmd == "update":
-        from update import main as upd_main
-        return upd_main(rest)
+        return _dispatch_module("install", ["--doctor", *rest])
+    if cmd == "hub":
+        return _run_hub(rest)
     if cmd == "profile":
-        from installer_core import discover_profiles, load_install_state, update_installation
-
-        p = argparse.ArgumentParser(prog="engram_cli.py profile")
-        sub = p.add_subparsers(dest="subcmd", required=True)
-        sub.add_parser("list")
-        p_set = sub.add_parser("set")
-        p_set.add_argument("name")
-        parsed = p.parse_args(rest)
-        if parsed.subcmd == "list":
-            profs = discover_profiles(REPO_ROOT)
-            st = load_install_state()
-            active = st.get("active_profile", "all") if st else None
-            print(json.dumps({"active_profile": active, "profiles": profs}, indent=2, ensure_ascii=False))
-            return 0
-        if parsed.subcmd == "set":
-            res = update_installation(REPO_ROOT, profile=parsed.name)
-            print(json.dumps(res, indent=2, ensure_ascii=False))
-            return 0 if res.get("ok") else 1
+        return _run_profile(rest)
 
     print(f"Unknown command '{cmd}'. Run `python engram_cli.py --help`.", file=sys.stderr)
     return 2

@@ -79,21 +79,20 @@ def _find_cycles(graph: Dict[str, Set[str]]) -> List[List[str]]:
     return cycles
 
 
-def audit_architecture_deps(target: str | Path) -> Dict[str, Any]:
-    root = Path(target).expanduser().resolve()
-    findings: List[Dict[str, Any]] = []
-
+def _collect_imports(
+    root: Path,
+) -> tuple[Dict[str, str], Dict[str, str], Dict[str, Set[str]], Set[str]]:
     py_mod_to_rel: Dict[str, str] = {}
     js_stem_to_rel: Dict[str, str] = {}
     raw_imports: Dict[str, Set[str]] = {}
-    file_texts: Dict[str, str] = {}
+    rels: Set[str] = set()
 
     for fp, rel in iter_target_files(root, extensions={".py", ".js", ".jsx", ".ts", ".tsx", ".go", ".rs"}):
         try:
             text = fp.read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
-        file_texts[rel] = text
+        rels.add(rel)
         ext = fp.suffix.lower()
         if ext == ".py":
             mod = rel.removesuffix(".py").replace("/", ".")
@@ -102,16 +101,60 @@ def audit_architecture_deps(target: str | Path) -> Dict[str, Any]:
             py_mod_to_rel[mod] = rel
             raw_imports[rel] = _extract_py_imports(text)
         elif ext in {".js", ".jsx", ".ts", ".tsx"}:
-            stem = rel.rsplit(".", 1)[0]
-            js_stem_to_rel[stem] = rel
+            js_stem_to_rel[rel.rsplit(".", 1)[0]] = rel
             raw_imports[rel] = set(JS_IMPORT_RE.findall(text))
         elif ext == ".go":
             raw_imports[rel] = set(GO_IMPORT_RE.findall(text))
         elif ext == ".rs":
             raw_imports[rel] = set(RS_USE_RE.findall(text))
+    return py_mod_to_rel, js_stem_to_rel, raw_imports, rels
 
-    # Build internal resolved graph
-    graph: Dict[str, Set[str]] = {rel: set() for rel in file_texts}
+
+def _resolve_js_import(base_dir: Path, imp: str) -> str:
+    norm = Path((base_dir / imp).as_posix())
+    parts: List[str] = []
+    for p in norm.parts:
+        if p == ".." and parts:
+            parts.pop()
+        elif p not in (".", ".."):
+            parts.append(p)
+    return "/".join(parts)
+
+
+def _check_layer_boundaries(root: Path, graph: Dict[str, Set[str]]) -> List[Dict[str, Any]]:
+    rules_file = root / ".engram-rules.json"
+    if not rules_file.exists():
+        return []
+    findings: List[Dict[str, Any]] = []
+    try:
+        rules = json.loads(rules_file.read_text(encoding="utf-8-sig"))
+    except Exception:
+        return findings
+
+    for rule in rules.get("forbidden_imports", []):
+        src_pref, dst_pref = rule.get("from", ""), rule.get("to", "")
+        if not src_pref or not dst_pref:
+            continue
+        for src, targets in graph.items():
+            if not src.startswith(src_pref):
+                continue
+            for dst in targets:
+                if dst.startswith(dst_pref):
+                    findings.append(make_finding(
+                        fid="ARCH-003", severity="high", category="architecture", file=src, line=1,
+                        rule="LAYER_BOUNDARY_VIOLATION",
+                        message=f"Layer violation: `{src}` must not import `{dst}`.",
+                        suggestion="Invert the dependency using an interface or move shared contract down.",
+                    ))
+    return findings
+
+
+def audit_architecture_deps(target: str | Path) -> Dict[str, Any]:
+    root = Path(target).expanduser().resolve()
+    findings: List[Dict[str, Any]] = []
+    py_mod_to_rel, js_stem_to_rel, raw_imports, rels = _collect_imports(root)
+
+    graph: Dict[str, Set[str]] = {rel: set() for rel in rels}
     for rel, imps in raw_imports.items():
         if len(imps) >= 25:
             findings.append(make_finding(
@@ -121,23 +164,11 @@ def audit_architecture_deps(target: str | Path) -> Dict[str, Any]:
                 suggestion="Split responsibilities into smaller cohesive modules with narrower interfaces.",
             ))
         if rel.endswith(".py"):
-            for imp in imps:
-                if imp in py_mod_to_rel and py_mod_to_rel[imp] != rel:
-                    graph[rel].add(py_mod_to_rel[imp])
+            graph[rel].update(py_mod_to_rel[imp] for imp in imps if imp in py_mod_to_rel and py_mod_to_rel[imp] != rel)
         elif rel.endswith((".js", ".jsx", ".ts", ".tsx")):
             base_dir = Path(rel).parent
             for imp in imps:
-                resolved = (base_dir / imp).as_posix()
-                # Normalize .. segments
-                norm = Path(resolved)
-                parts: List[str] = []
-                for p in norm.parts:
-                    if p == "..":
-                        if parts:
-                            parts.pop()
-                    elif p != ".":
-                        parts.append(p)
-                cand = "/".join(parts)
+                cand = _resolve_js_import(base_dir, imp)
                 if cand in js_stem_to_rel and js_stem_to_rel[cand] != rel:
                     graph[rel].add(js_stem_to_rel[cand])
 
@@ -149,27 +180,7 @@ def audit_architecture_deps(target: str | Path) -> Dict[str, Any]:
             suggestion="Extract shared types/interfaces into a lower-level module to break the cycle.",
         ))
 
-    # Optional `.engram-rules.json` layer boundaries: {"forbidden_imports": [{"from": "domain/", "to": "api/"}]}
-    rules_file = root / ".engram-rules.json"
-    if rules_file.exists():
-        try:
-            rules = json.loads(rules_file.read_text(encoding="utf-8-sig"))
-            for rule in rules.get("forbidden_imports", []):
-                src_pref = rule.get("from", "")
-                dst_pref = rule.get("to", "")
-                for src, targets in graph.items():
-                    if src_pref and src.startswith(src_pref):
-                        for dst in targets:
-                            if dst_pref and dst.startswith(dst_pref):
-                                findings.append(make_finding(
-                                    fid="ARCH-003", severity="high", category="architecture", file=src, line=1,
-                                    rule="LAYER_BOUNDARY_VIOLATION",
-                                    message=f"Layer violation: `{src}` must not import `{dst}`.",
-                                    suggestion="Invert the dependency using an interface or move shared contract down.",
-                                ))
-        except Exception:
-            pass
-
+    findings.extend(_check_layer_boundaries(root, graph))
     return build_report(tool="architecture_dep_auditor", target=target, findings=findings)
 
 

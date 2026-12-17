@@ -19,9 +19,22 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from installer_adapters import (
+    MARKER_END,
+    MARKER_START,
+    AntigravityAdapter,
+    build_global_rules_block,
+    discover_profiles,
+    discover_repo_skills,
+    discover_repo_workflows,
+    get_home_dir,
+    inject_marked_block,
+    normalize_posix_path,
+    remove_marked_block,
+    resolve_profile_disabled_skills,
+)
+
 STATE_SCHEMA_VERSION = 1
-MARKER_START = "<!-- AISKILLSET:START -->"
-MARKER_END = "<!-- AISKILLSET:END -->"
 UTF8_BOM = b"\xef\xbb\xbf"
 
 
@@ -88,10 +101,6 @@ class Ansi:
 # ---------------------------------------------------------------------------
 # Path & File Safety Utilities
 # ---------------------------------------------------------------------------
-
-
-def get_home_dir(home_dir: Optional[Path] = None) -> Path:
-    return Path(home_dir).expanduser().resolve() if home_dir is not None else Path.home().resolve()
 
 
 def get_brain_dir(home_dir: Optional[Path] = None) -> Path:
@@ -173,154 +182,9 @@ def test_symlink_support(target_dir: Path) -> Tuple[bool, str]:
                 pass
 
 
-def normalize_posix_path(path: Path | str) -> str:
-    return str(Path(path).resolve()).replace("\\", "/")
-
-
-# ---------------------------------------------------------------------------
-# Marked Global Rules Block Helpers
-# ---------------------------------------------------------------------------
-
-
-def build_global_rules_block(repo_root: Path, version: str) -> str:
-    """Build the lean global rules block injected into Antigravity's GEMINI.md."""
-    agents_md = repo_root / "AGENTS.md"
-    body = agents_md.read_text(encoding="utf-8").strip() if agents_md.exists() else ""
-    # Strip optional YAML frontmatter from AGENTS.md when embedding inside GEMINI.md
-    body = re.sub(r"^---\s*\n.*?\n---\s*\n", "", body, count=1, flags=re.DOTALL).strip()
-    repo_posix = normalize_posix_path(repo_root)
-    header = (
-        f"{MARKER_START}\n"
-        f"<!-- version: {version} | repo_root: {repo_posix} -->\n\n"
-    )
-    footer = f"\n\n<!-- Managed by AiSkillSet (v{version}). Do not edit inside markers. -->\n{MARKER_END}"
-    return header + body + footer
-
-
-def inject_marked_block(existing_text: str, new_block: str) -> str:
-    """Replace existing AISKILLSET marker block or append cleanly without touching user content."""
-    pattern = re.compile(
-        re.escape(MARKER_START) + r".*?" + re.escape(MARKER_END),
-        re.DOTALL,
-    )
-    if pattern.search(existing_text):
-        updated = pattern.sub(lambda _m: new_block, existing_text, count=1)
-        return updated.rstrip() + "\n"
-    if not existing_text.strip():
-        return new_block + "\n"
-    return existing_text.rstrip() + "\n\n" + new_block + "\n"
-
-
-def remove_marked_block(existing_text: str) -> Tuple[str, bool]:
-    """Remove only the AISKILLSET marker block, leaving all user rules untouched."""
-    pattern = re.compile(
-        r"\n*" + re.escape(MARKER_START) + r".*?" + re.escape(MARKER_END) + r"\n*",
-        re.DOTALL,
-    )
-    if not pattern.search(existing_text):
-        return existing_text, False
-    cleaned = pattern.sub("\n\n", existing_text, count=1).strip()
-    return (cleaned + "\n") if cleaned else "", True
-
-
-# ---------------------------------------------------------------------------
-# Antigravity Adapter (Extensible Seam for Future IDE Adapters)
-# ---------------------------------------------------------------------------
-
-
-class AntigravityAdapter:
-    """Path discovery and configuration layout for Google Antigravity."""
-
-    ide_name = "antigravity"
-
-    @staticmethod
-    def detect_paths(home_dir: Optional[Path] = None) -> Dict[str, str]:
-        home = get_home_dir(home_dir)
-        gemini_root = home / ".gemini"
-        config_dir = gemini_root / "config"
-        skills_dir = config_dir / "skills"
-        skills_json = config_dir / "skills.json"
-        mcp_config = config_dir / "mcp_config.json"
-
-        # Prefer ~/.gemini/config/GEMINI.md (Antigravity global config root),
-        # honoring ~/.gemini/GEMINI.md if user already created it there instead.
-        config_gemini_md = config_dir / "GEMINI.md"
-        root_gemini_md = gemini_root / "GEMINI.md"
-        if not config_gemini_md.exists() and root_gemini_md.exists():
-            global_rules = root_gemini_md
-        else:
-            global_rules = config_gemini_md
-
-        return {
-            "config_dir": str(config_dir),
-            "skills_dir": str(skills_dir),
-            "skills_json": str(skills_json),
-            "workflows_dir": str(skills_dir),
-            "global_rules": str(global_rules),
-            "mcp_config": str(mcp_config),
-        }
-
-
-# ---------------------------------------------------------------------------
-# Discovery of Skills & Workflows in Repo
-# ---------------------------------------------------------------------------
-
-
-def discover_profiles(repo_root: Path) -> Dict[str, Dict[str, Any]]:
-    pdir = repo_root / "profiles"
-    found: Dict[str, Dict[str, Any]] = {}
-    if not pdir.exists():
-        return found
-    for f in sorted(pdir.glob("*.json")):
-        try:
-            data = read_json_safe(f)
-            name = str(data.get("name") or f.stem)
-            found[name] = data
-        except Exception:
-            continue
-    return found
-
-
-def resolve_profile_disabled_skills(repo_root: Path, profile_name: str) -> List[str]:
-    profiles = discover_profiles(repo_root)
-    if profile_name not in profiles:
-        raise ValueError(
-            f"Unknown profile '{profile_name}'. Available: {', '.join(sorted(profiles.keys()))}"
-        )
-    all_skills = discover_repo_skills(repo_root)
-    prof_skills = profiles[profile_name].get("skills", ["*"])
-    if "*" in prof_skills:
-        return []
-    allowed = set(prof_skills)
-    return sorted(s for s in all_skills if s not in allowed)
-
-
-def discover_repo_skills(repo_root: Path) -> List[str]:
-    skills_dir = repo_root / "skills"
-    if not skills_dir.exists():
-        return []
-    return sorted(
-        d.name for d in skills_dir.iterdir() if d.is_dir() and (d / "SKILL.md").exists()
-    )
-
-
-def discover_repo_workflows(repo_root: Path) -> List[str]:
-    wf_dir = repo_root / "workflows"
-    if not wf_dir.exists():
-        return []
-    return sorted(f.stem for f in wf_dir.glob("*.md") if f.is_file())
-
-
-# ---------------------------------------------------------------------------
-# State Load / Save
-# ---------------------------------------------------------------------------
-
-
 def load_install_state(home_dir: Optional[Path] = None) -> Optional[Dict[str, Any]]:
     sp = get_state_path(home_dir)
-    if not sp.exists():
-        return None
-    return read_json_safe(sp)
+    return read_json_safe(sp) if sp.exists() else None
 
 
 def save_install_state(state: Dict[str, Any], home_dir: Optional[Path] = None) -> Path:
@@ -329,35 +193,17 @@ def save_install_state(state: Dict[str, Any], home_dir: Optional[Path] = None) -
     return sp
 
 
-# ---------------------------------------------------------------------------
-# Python / .venv Setup
-# ---------------------------------------------------------------------------
-
-
 def setup_python_env(repo_root: Path, use_venv: bool) -> str:
     if not use_venv:
         return str(Path(sys.executable).resolve())
-
     venv_dir = repo_root / ".venv"
-    venv_python = (
-        venv_dir / "Scripts" / "python.exe"
-        if os.name == "nt"
-        else venv_dir / "bin" / "python"
-    )
+    venv_python = venv_dir / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     if not venv_python.exists():
         subprocess.run([sys.executable, "-m", "venv", str(venv_dir)], check=True)
     req = repo_root / "requirements.txt"
     if req.exists():
-        subprocess.run(
-            [str(venv_python), "-m", "pip", "install", "--quiet", "-r", str(req)],
-            check=False,
-        )
+        subprocess.run([str(venv_python), "-m", "pip", "install", "--quiet", "-r", str(req)], check=False)
     return str(venv_python.resolve())
-
-
-# ---------------------------------------------------------------------------
-# Core Install / Reconfigure Operation
-# ---------------------------------------------------------------------------
 
 
 def _remove_path_force(target: Path) -> None:
@@ -365,6 +211,162 @@ def _remove_path_force(target: Path) -> None:
         target.unlink()
     elif target.is_dir():
         shutil.rmtree(target)
+
+
+def _resolve_disabled_skills(
+    repo_root: Path,
+    *,
+    disabled_skills: Optional[List[str]],
+    profile: Optional[str],
+    previous_state: Optional[Dict[str, Any]],
+) -> set[str]:
+    if disabled_skills is not None:
+        return set(disabled_skills)
+    if profile is not None:
+        return set(resolve_profile_disabled_skills(repo_root, profile))
+    if previous_state is not None:
+        return set(previous_state.get("disabled_skills", []))
+    return set()
+
+
+def _cleanup_ghost_artifacts(
+    repo_root: Path,
+    *,
+    mode: str,
+    skills_dir: Path,
+    skills_json_path: Path,
+    workflows_dir: Path,
+    repo_skills: List[str],
+    repo_workflows: List[str],
+    previous_state: Optional[Dict[str, Any]],
+    backups: List[str],
+) -> Tuple[List[str], List[str]]:
+    old_repo_root = previous_state.get("repo_root") if previous_state else None
+    old_mode = previous_state.get("mode") if previous_state else None
+    prev_skills = set(previous_state.get("installed_skills", [])) if previous_state else set()
+    prev_workflows = set(previous_state.get("installed_workflows", [])) if previous_state else set()
+
+    if skills_json_path.exists() and old_repo_root:
+        old_posix = normalize_posix_path(Path(old_repo_root) / "skills")
+        cur_posix = normalize_posix_path(repo_root / "skills")
+        if old_posix != cur_posix or mode != "register":
+            sj = read_json_safe(skills_json_path)
+            entries = sj.get("entries")
+            if isinstance(entries, list):
+                new_entries = [e for e in entries if not (isinstance(e, dict) and e.get("path") == old_posix)]
+                if len(new_entries) != len(entries):
+                    sj["entries"] = new_entries
+                    bak = write_json_clean(skills_json_path, sj, create_backup=True)
+                    if bak:
+                        backups.append(str(bak))
+
+    skills_to_purge = prev_skills if mode == "register" else (prev_skills - set(repo_skills))
+    if old_mode in ("copy", "symlink") or mode in ("copy", "symlink"):
+        for sk_name in skills_to_purge:
+            t = skills_dir / sk_name
+            if t.exists() or t.is_symlink():
+                _remove_path_force(t)
+
+    removed_workflows = sorted(prev_workflows - set(repo_workflows))
+    for wf_name in removed_workflows:
+        t = workflows_dir / wf_name
+        if t.exists() or t.is_symlink():
+            _remove_path_force(t)
+
+    return sorted(skills_to_purge), removed_workflows
+
+
+def _sync_skills(
+    *,
+    repo_root: Path,
+    mode: str,
+    skills_dir: Path,
+    skills_json_path: Path,
+    active_skills: List[str],
+    disabled_set: set[str],
+    backups: List[str],
+) -> None:
+    skills_src = repo_root / "skills"
+    if mode == "register":
+        sj = read_json_safe(skills_json_path)
+        entries = sj.setdefault("entries", [])
+        if not isinstance(entries, list):
+            entries = []
+            sj["entries"] = entries
+        target_posix = normalize_posix_path(skills_src)
+        entry_obj: Dict[str, Any] = {"path": target_posix}
+        if disabled_set:
+            entry_obj["exclude"] = sorted(disabled_set)
+        idx = next((i for i, e in enumerate(entries) if isinstance(e, dict) and e.get("path") == target_posix), None)
+        if idx is not None:
+            entries[idx] = entry_obj
+        else:
+            entries.append(entry_obj)
+        bak = write_json_clean(skills_json_path, sj, create_backup=True)
+        if bak:
+            backups.append(str(bak))
+        return
+
+    for sk_name in disabled_set:
+        t = skills_dir / sk_name
+        if t.exists() or t.is_symlink():
+            _remove_path_force(t)
+    for sk_name in active_skills:
+        src, dst = skills_src / sk_name, skills_dir / sk_name
+        if dst.exists() or dst.is_symlink():
+            _remove_path_force(dst)
+        if mode == "symlink":
+            os.symlink(src, dst, target_is_directory=True)
+        else:
+            shutil.copytree(src, dst)
+
+
+def _sync_workflows(repo_root: Path, workflows_dir: Path, repo_workflows: List[str]) -> None:
+    for wf_name in repo_workflows:
+        wf_dst_dir = workflows_dir / wf_name
+        wf_dst_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(repo_root / "workflows" / f"{wf_name}.md", wf_dst_dir / "SKILL.md")
+
+
+def _sync_rules_and_mcp(
+    *,
+    repo_root: Path,
+    version: str,
+    python_exe: str,
+    brain_db: Path,
+    global_rules_path: Path,
+    mcp_config_path: Path,
+    backups: List[str],
+) -> None:
+    global_rules_path.parent.mkdir(parents=True, exist_ok=True)
+    existing_rules = ""
+    if global_rules_path.exists():
+        bak = backup_file(global_rules_path)
+        if bak:
+            backups.append(str(bak))
+        existing_rules = global_rules_path.read_text(encoding="utf-8-sig")
+    global_rules_path.write_text(
+        inject_marked_block(existing_rules, build_global_rules_block(repo_root, version)),
+        encoding="utf-8",
+    )
+
+    mcp_data = read_json_safe(mcp_config_path)
+    servers = mcp_data.setdefault("mcpServers", {})
+    if not isinstance(servers, dict):
+        servers = {}
+        mcp_data["mcpServers"] = servers
+    servers["agent-brain"] = {
+        "command": normalize_posix_path(python_exe),
+        "args": [normalize_posix_path(repo_root / "memory" / "mcp_server.py")],
+        "env": {
+            "BRAIN_DB_PATH": normalize_posix_path(brain_db),
+            "PYTHONUTF8": "1",
+            "PYTHONIOENCODING": "utf-8",
+        },
+    }
+    bak = write_json_clean(mcp_config_path, mcp_data, create_backup=True)
+    if bak:
+        backups.append(str(bak))
 
 
 def install_or_reconfigure(
@@ -390,156 +392,58 @@ def install_or_reconfigure(
         if brain_db_path
         else (get_brain_dir(home_dir) / "brain.db").resolve()
     )
-
-    config_dir = Path(paths["config_dir"])
-    skills_dir = Path(paths["skills_dir"])
-    skills_json_path = Path(paths["skills_json"])
-    workflows_dir = Path(paths["workflows_dir"])
-    global_rules_path = Path(paths["global_rules"])
-    mcp_config_path = Path(paths["mcp_config"])
-
-    config_dir.mkdir(parents=True, exist_ok=True)
-    skills_dir.mkdir(parents=True, exist_ok=True)
-    workflows_dir.mkdir(parents=True, exist_ok=True)
-    brain_db.parent.mkdir(parents=True, exist_ok=True)
+    config_dir, skills_dir = Path(paths["config_dir"]), Path(paths["skills_dir"])
+    skills_json_path, workflows_dir = Path(paths["skills_json"]), Path(paths["workflows_dir"])
+    for d in (config_dir, skills_dir, workflows_dir, brain_db.parent):
+        d.mkdir(parents=True, exist_ok=True)
 
     python_exe = setup_python_env(repo_root, use_venv)
     repo_skills = discover_repo_skills(repo_root)
     repo_workflows = discover_repo_workflows(repo_root)
     active_profile = profile or (previous_state.get("active_profile") if previous_state else None) or "all"
-    if disabled_skills is not None:
-        disabled_set = set(disabled_skills)
-    elif profile is not None:
-        disabled_set = set(resolve_profile_disabled_skills(repo_root, profile))
-    elif previous_state is not None:
-        disabled_set = set(previous_state.get("disabled_skills", []))
-    else:
-        disabled_set = set()
+    disabled_set = _resolve_disabled_skills(
+        repo_root, disabled_skills=disabled_skills, profile=profile, previous_state=previous_state
+    )
     active_skills = [s for s in repo_skills if s not in disabled_set]
     backups: List[str] = []
 
-    # 1. Clean up ghost skills/workflows if reconfiguring or updating
-    old_repo_root = previous_state.get("repo_root") if previous_state else None
-    old_mode = previous_state.get("mode") if previous_state else None
-    prev_skills = set(previous_state.get("installed_skills", [])) if previous_state else set()
-    prev_workflows = set(previous_state.get("installed_workflows", [])) if previous_state else set()
+    removed_skills, removed_workflows = _cleanup_ghost_artifacts(
+        repo_root,
+        mode=mode,
+        skills_dir=skills_dir,
+        skills_json_path=skills_json_path,
+        workflows_dir=workflows_dir,
+        repo_skills=repo_skills,
+        repo_workflows=repo_workflows,
+        previous_state=previous_state,
+        backups=backups,
+    )
+    _sync_skills(
+        repo_root=repo_root,
+        mode=mode,
+        skills_dir=skills_dir,
+        skills_json_path=skills_json_path,
+        active_skills=active_skills,
+        disabled_set=disabled_set,
+        backups=backups,
+    )
+    _sync_workflows(repo_root, workflows_dir, repo_workflows)
+    _sync_rules_and_mcp(
+        repo_root=repo_root,
+        version=version,
+        python_exe=python_exe,
+        brain_db=brain_db,
+        global_rules_path=Path(paths["global_rules"]),
+        mcp_config_path=Path(paths["mcp_config"]),
+        backups=backups,
+    )
 
-    # Remove old skills.json path if repo relocated or mode switched away from register
-    if skills_json_path.exists() and old_repo_root:
-        old_skills_posix = normalize_posix_path(Path(old_repo_root) / "skills")
-        cur_skills_posix = normalize_posix_path(repo_root / "skills")
-        if old_skills_posix != cur_skills_posix or mode != "register":
-            sj = read_json_safe(skills_json_path)
-            entries = sj.get("entries")
-            if isinstance(entries, list):
-                new_entries = [
-                    e for e in entries
-                    if not (isinstance(e, dict) and e.get("path") == old_skills_posix)
-                ]
-                if len(new_entries) != len(entries):
-                    sj["entries"] = new_entries
-                    bak = write_json_clean(skills_json_path, sj, create_backup=True)
-                    if bak:
-                        backups.append(str(bak))
-
-    # Remove ghost skills from skills_dir (or all old copied/symlinked skills if switching to register)
-    skills_to_purge = prev_skills if mode == "register" else (prev_skills - set(repo_skills))
-    if old_mode in ("copy", "symlink") or mode in ("copy", "symlink"):
-        for sk_name in skills_to_purge:
-            t = skills_dir / sk_name
-            if t.exists() or t.is_symlink():
-                _remove_path_force(t)
-
-    # Remove ghost workflows
-    for wf_name in prev_workflows - set(repo_workflows):
-        t = workflows_dir / wf_name
-        if t.exists() or t.is_symlink():
-            _remove_path_force(t)
-
-    # 2. Install Skills according to selected mode (respecting disabled_skills)
-    skills_src = repo_root / "skills"
-    if mode == "register":
-        sj = read_json_safe(skills_json_path)
-        entries = sj.setdefault("entries", [])
-        if not isinstance(entries, list):
-            entries = []
-            sj["entries"] = entries
-        target_posix = normalize_posix_path(skills_src)
-        entry_obj: Dict[str, Any] = {"path": target_posix}
-        if disabled_set:
-            entry_obj["exclude"] = sorted(disabled_set)
-        replaced = False
-        for i, e in enumerate(entries):
-            if isinstance(e, dict) and e.get("path") == target_posix:
-                entries[i] = entry_obj
-                replaced = True
-                break
-        if not replaced:
-            entries.append(entry_obj)
-        bak = write_json_clean(skills_json_path, sj, create_backup=True)
-        if bak:
-            backups.append(str(bak))
-    else:
-        for sk_name in disabled_set:
-            t = skills_dir / sk_name
-            if t.exists() or t.is_symlink():
-                _remove_path_force(t)
-        for sk_name in active_skills:
-            src = skills_src / sk_name
-            dst = skills_dir / sk_name
-            if dst.exists() or dst.is_symlink():
-                _remove_path_force(dst)
-            if mode == "symlink":
-                os.symlink(src, dst, target_is_directory=True)
-            else:
-                shutil.copytree(src, dst)
-
-    # 3. Install Slash-Command Workflows (<workflows_dir>/<name>/SKILL.md)
-    for wf_name in repo_workflows:
-        wf_src = repo_root / "workflows" / f"{wf_name}.md"
-        wf_dst_dir = workflows_dir / wf_name
-        wf_dst_dir.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(wf_src, wf_dst_dir / "SKILL.md")
-
-    # 4. Inject Marked Global Rules Block into GEMINI.md (preserving user rules)
-    global_rules_path.parent.mkdir(parents=True, exist_ok=True)
-    existing_rules = ""
-    if global_rules_path.exists():
-        bak = backup_file(global_rules_path)
-        if bak:
-            backups.append(str(bak))
-        existing_rules = global_rules_path.read_text(encoding="utf-8-sig")
-    new_rules = inject_marked_block(existing_rules, build_global_rules_block(repo_root, version))
-    global_rules_path.write_text(new_rules, encoding="utf-8")
-
-    # 5. Merge `agent-brain` into mcp_config.json (preserving all other MCP servers)
-    mcp_data = read_json_safe(mcp_config_path)
-    servers = mcp_data.setdefault("mcpServers", {})
-    if not isinstance(servers, dict):
-        servers = {}
-        mcp_data["mcpServers"] = servers
-
-    servers["agent-brain"] = {
-        "command": normalize_posix_path(python_exe),
-        "args": [normalize_posix_path(repo_root / "memory" / "mcp_server.py")],
-        "env": {
-            "BRAIN_DB_PATH": normalize_posix_path(brain_db),
-            "PYTHONUTF8": "1",
-            "PYTHONIOENCODING": "utf-8",
-        },
-    }
-    bak = write_json_clean(mcp_config_path, mcp_data, create_backup=True)
-    if bak:
-        backups.append(str(bak))
-
-    # 6. Ensure Brain DB schema is initialized safely (never wipes existing records)
     if str(repo_root) not in sys.path:
         sys.path.insert(0, str(repo_root))
     from memory.brain_store import BrainStore
 
     BrainStore(brain_db)
 
-    # 7. Save persistent install_state.json
     now = utc_now_iso()
     state = {
         "schema_version": STATE_SCHEMA_VERSION,
@@ -559,13 +463,12 @@ def install_or_reconfigure(
         "installed_workflows": repo_workflows,
     }
     state_path = save_install_state(state, home_dir=home_dir)
-
     return {
         "state": state,
         "state_path": str(state_path),
         "backups": backups,
-        "removed_skills": sorted(skills_to_purge),
-        "removed_workflows": sorted(prev_workflows - set(repo_workflows)),
+        "removed_skills": removed_skills,
+        "removed_workflows": removed_workflows,
     }
 
 

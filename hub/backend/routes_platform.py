@@ -11,7 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from installer_core import discover_profiles, install_or_reconfigure, load_install_state, update_installation
@@ -21,6 +21,7 @@ from tools.audit_schema import emit_report
 from tools.blueprint_manager import apply_blueprint, export_blueprint, list_blueprints
 from tools.git_hooks import install_pre_commit_hook, uninstall_pre_commit_hook
 from tools.ide_exporter import export_for_ide
+from tools.path_policy import validate_workspace_path
 from tools.stack_recommender import recommend_stack
 
 
@@ -68,8 +69,9 @@ def register_platform_routes(
     @app.post("/api/audit/run", dependencies=[Depends(require_token)])
     def api_audit_run(req: AuditRunRequest) -> Dict[str, Any]:
         try:
+            safe_path = validate_workspace_path(req.target_path, must_exist=True)
             rep = run_audit(
-                req.target_path,
+                safe_path,
                 mode=req.mode,
                 only=req.only,
                 run_external=False,
@@ -81,7 +83,7 @@ def register_platform_routes(
             raise HTTPException(status_code=400, detail={"code": "AUDIT_RUN_ERROR", "message": str(exc)})
 
     @app.get("/api/audit/history", dependencies=[Depends(require_token)])
-    def api_audit_history(project: Optional[str] = None, limit: int = 30) -> List[Dict[str, Any]]:
+    def api_audit_history(project: Optional[str] = None, limit: int = Query(default=30, ge=1, le=100)) -> List[Dict[str, Any]]:
         return get_store().get_audit_history(project_name=project or None, limit=limit)
 
     @app.get("/api/profiles", dependencies=[Depends(require_token)])
@@ -109,23 +111,26 @@ def register_platform_routes(
     @app.post("/api/recommend", dependencies=[Depends(require_token)])
     def api_recommend_stack(req: RecommendPathRequest) -> Dict[str, Any]:
         try:
-            return recommend_stack(req.target_path, repo_root=root, db_path=resolve_brain_db(home_dir))
+            safe_path = validate_workspace_path(req.target_path, must_exist=True)
+            return recommend_stack(safe_path, repo_root=root, db_path=resolve_brain_db(home_dir))
         except Exception as exc:
             raise HTTPException(status_code=400, detail={"code": "RECOMMEND_ERROR", "message": str(exc)})
 
     @app.post("/api/ide/export", dependencies=[Depends(require_token)])
     def api_ide_export(req: IdeExportRequest) -> Dict[str, Any]:
         try:
-            return export_for_ide(req.target_path, ide=req.ide, profile=req.profile, repo_root=root)
+            safe_path = validate_workspace_path(req.target_path, must_exist=False)
+            return export_for_ide(safe_path, ide=req.ide, profile=req.profile, repo_root=root)
         except Exception as exc:
             raise HTTPException(status_code=400, detail={"code": "IDE_EXPORT_ERROR", "message": str(exc)})
 
     @app.post("/api/hooks/manage", dependencies=[Depends(require_token)])
     def api_hooks_manage(req: HookManageRequest) -> Dict[str, Any]:
         try:
+            safe_path = validate_workspace_path(req.target_path, must_exist=True)
             if req.action == "install":
-                return install_pre_commit_hook(req.target_path, engram_root=root)
-            return uninstall_pre_commit_hook(req.target_path)
+                return install_pre_commit_hook(safe_path, engram_root=root)
+            return uninstall_pre_commit_hook(safe_path)
         except Exception as exc:
             raise HTTPException(status_code=400, detail={"code": "HOOK_ERROR", "message": str(exc)})
 
@@ -140,9 +145,10 @@ def register_platform_routes(
     @app.post("/api/blueprints/export", dependencies=[Depends(require_token)])
     def api_export_blueprint(payload: Dict[str, Any]) -> Dict[str, Any]:
         try:
+            safe_path = validate_workspace_path(str(payload.get("target_dir") or "."), must_exist=True)
             return export_blueprint(
                 project_name=str(payload.get("project_name") or "").strip(),
-                target_dir=str(payload.get("target_dir") or "."),
+                target_dir=safe_path,
                 files=payload.get("files") or None,
                 title=payload.get("title") or None,
                 db_path=get_store().db_path,
@@ -153,9 +159,10 @@ def register_platform_routes(
     @app.post("/api/blueprints/apply", dependencies=[Depends(require_token)])
     def api_apply_blueprint(payload: Dict[str, Any]) -> Dict[str, Any]:
         try:
+            safe_dest = validate_workspace_path(str(payload.get("dest_dir") or "."), must_exist=False)
             return apply_blueprint(
                 memory_id=int(payload["memory_id"]),
-                dest_dir=str(payload.get("dest_dir") or "."),
+                dest_dir=safe_dest,
                 db_path=get_store().db_path,
                 dry_run=bool(payload.get("dry_run", False)),
                 overwrite=bool(payload.get("overwrite", False)),

@@ -36,40 +36,38 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
-def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
-    c = Ansi(enabled=False if args.no_color else None)
-
-    if args.github:
-        rel = check_github_release(REPO_ROOT)
-        print(c.bold(c.cyan("\n=== AiSkillSet Zero-Git GitHub Updater ===")))
-        print(f"  Yerel Sürüm  : v{rel['local_version']}")
-        print(f"  GitHub Son   : v{rel['latest_version']}")
-        if not rel.get("configured") or rel.get("offline"):
-            print(c.yellow(f"  Durum        : {rel.get('message')}"))
-            return 0 if args.check else 1
-        if args.check or args.dry_run:
-            status = c.green("Yeni sürüm mevcut!") if rel["update_available"] else "Güncel."
-            print(f"  Durum        : {status}")
-            if rel.get("changelog"):
-                print(f"\n--- Sürüm Notları ---\n{rel['changelog'][:800]}\n")
-            print(c.dim("Hiçbir dosya değiştirilmedi."))
-            return 0
-        if not rel["update_available"]:
-            print(c.green("Zaten en güncel sürüm kurulu."))
-            return 0
-        res = perform_self_update(REPO_ROOT)
-        if not res.get("ok"):
-            print(c.red(f"[HATA] {res.get('error')}"))
-            return 1
-        print(c.green(f"Güncelleme başarılı: v{res['old_version']} -> v{res['new_version']}"))
-        print(c.dim(f"Rollback yedeği: {res['rollback_snapshot']}"))
-        sync_doc = (res.get("antigravity_sync") or {}).get("doctor")
-        if sync_doc:
-            print_doctor_report(c, sync_doc)
-            return 0 if sync_doc["ok"] else 1
+def _handle_github_update(args: argparse.Namespace, c: Ansi) -> int:
+    rel = check_github_release(REPO_ROOT)
+    print(c.bold(c.cyan("\n=== AiSkillSet Zero-Git GitHub Updater ===")))
+    print(f"  Yerel Sürüm  : v{rel['local_version']}")
+    print(f"  GitHub Son   : v{rel['latest_version']}")
+    if not rel.get("configured") or rel.get("offline"):
+        print(c.yellow(f"  Durum        : {rel.get('message')}"))
+        return 0 if args.check else 1
+    if args.check or args.dry_run:
+        status = c.green("Yeni sürüm mevcut!") if rel["update_available"] else "Güncel."
+        print(f"  Durum        : {status}")
+        if rel.get("changelog"):
+            print(f"\n--- Sürüm Notları ---\n{rel['changelog'][:800]}\n")
+        print(c.dim("Hiçbir dosya değiştirilmedi."))
         return 0
+    if not rel["update_available"]:
+        print(c.green("Zaten en güncel sürüm kurulu."))
+        return 0
+    res = perform_self_update(REPO_ROOT)
+    if not res.get("ok"):
+        print(c.red(f"[HATA] {res.get('error')}"))
+        return 1
+    print(c.green(f"Güncelleme başarılı: v{res['old_version']} -> v{res['new_version']}"))
+    print(c.dim(f"Rollback yedeği: {res['rollback_snapshot']}"))
+    sync_doc = (res.get("antigravity_sync") or {}).get("doctor")
+    if sync_doc:
+        print_doctor_report(c, sync_doc)
+        return 0 if sync_doc["ok"] else 1
+    return 0
 
+
+def _handle_local_update(args: argparse.Namespace, c: Ansi) -> int:
     plan = update_installation(
         REPO_ROOT,
         dry_run=args.dry_run,
@@ -77,7 +75,6 @@ def main(argv: list[str] | None = None) -> int:
         git_pull=args.git_pull,
         profile=args.profile,
     )
-
     if not plan.get("ok"):
         print(c.red(f"[HATA] {plan.get('error')}"))
         return 1
@@ -91,14 +88,15 @@ def main(argv: list[str] | None = None) -> int:
         print(c.yellow(f"  Klasör Taşındı: {plan['old_repo_root']} -> {plan['new_repo_root']}"))
     if plan.get("git_pull_note"):
         print(f"  Git Pull     : {plan['git_pull_note']}")
-    if plan["skills_added"]:
-        print(c.green(f"  + Yeni Skill : {', '.join(plan['skills_added'])}"))
-    if plan["skills_removed"]:
-        print(c.yellow(f"  - Silinen    : {', '.join(plan['skills_removed'])}"))
-    if plan["workflows_added"]:
-        print(c.green(f"  + Workflow   : {', '.join(plan['workflows_added'])}"))
-    if plan["workflows_removed"]:
-        print(c.yellow(f"  - Workflow   : {', '.join(plan['workflows_removed'])}"))
+    for label, key, is_add in (
+        ("  + Yeni Skill : ", "skills_added", True),
+        ("  - Silinen    : ", "skills_removed", False),
+        ("  + Workflow   : ", "workflows_added", True),
+        ("  - Workflow   : ", "workflows_removed", False),
+    ):
+        if plan[key]:
+            fmt = c.green if is_add else c.yellow
+            print(fmt(f"{label}{', '.join(plan[key])}"))
 
     if args.dry_run or args.check:
         rel = check_github_release(REPO_ROOT)
@@ -109,12 +107,18 @@ def main(argv: list[str] | None = None) -> int:
 
     if plan.get("db_backup"):
         print(c.dim(f"  DB Yedeği    : {plan['db_backup']}"))
-
     if plan.get("doctor"):
         print_doctor_report(c, plan["doctor"])
         return 0 if plan["doctor"]["ok"] else 1
-
     return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    c = Ansi(enabled=False if args.no_color else None)
+    if args.github:
+        return _handle_github_update(args, c)
+    return _handle_local_update(args, c)
 
 
 if __name__ == "__main__":

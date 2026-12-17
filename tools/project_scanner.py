@@ -91,6 +91,25 @@ def _parse_requirements(path: Path) -> List[str]:
     return pkgs[:30]
 
 
+_JS_DEP_STACK = (
+    ("next", "Next.js"),
+    ("react", "React"),
+    ("vite", "Vite"),
+    ("vue", "Vue"),
+    ("svelte", "Svelte"),
+    ("tailwindcss", "Tailwind CSS"),
+    ("express", "Express"),
+    ("@nestjs/core", "NestJS"),
+)
+
+_PY_DEP_STACK = (
+    ("fastapi", "FastAPI"),
+    ("django", "Django"),
+    ("flask", "Flask"),
+    ("pytest", "pytest"),
+)
+
+
 def _detect_stack(root: Path, pkg_info: Dict[str, Any], py_deps: List[str], files_seen: Set[str]) -> List[str]:
     stack: List[str] = []
     all_js = {d.lower() for d in pkg_info.get("dependencies", []) + pkg_info.get("devDependencies", [])}
@@ -98,48 +117,23 @@ def _detect_stack(root: Path, pkg_info: Dict[str, Any], py_deps: List[str], file
 
     if (root / "package.json").exists():
         stack.append("Node.js")
-    if "typescript" in all_js or any(f.endswith(".ts") or f.endswith(".tsx") for f in files_seen):
+    if "typescript" in all_js or any(f.endswith((".ts", ".tsx")) for f in files_seen):
         stack.append("TypeScript")
-    if "next" in all_js:
-        stack.append("Next.js")
-    if "react" in all_js:
-        stack.append("React")
-    if "vite" in all_js:
-        stack.append("Vite")
-    if "vue" in all_js:
-        stack.append("Vue")
-    if "svelte" in all_js:
-        stack.append("Svelte")
-    if "tailwindcss" in all_js:
-        stack.append("Tailwind CSS")
-    if "express" in all_js:
-        stack.append("Express")
-    if "@nestjs/core" in all_js:
-        stack.append("NestJS")
+    stack.extend(label for dep, label in _JS_DEP_STACK if dep in all_js)
     if "prisma" in all_js or "@prisma/client" in all_js:
         stack.append("Prisma")
 
-    if any(f.endswith(".py") for f in files_seen) or (root / "pyproject.toml").exists() or (root / "requirements.txt").exists():
+    if any(f.endswith(".py") for f in files_seen) or any((root / m).exists() for m in ("pyproject.toml", "requirements.txt")):
         stack.append("Python")
-    if "fastapi" in all_py:
-        stack.append("FastAPI")
-    if "django" in all_py:
-        stack.append("Django")
-    if "flask" in all_py:
-        stack.append("Flask")
+    stack.extend(label for dep, label in _PY_DEP_STACK if dep in all_py)
     if "sqlalchemy" in all_py or "sqlmodel" in all_py:
         stack.append("SQLAlchemy/SQLModel")
-    if "pytest" in all_py:
-        stack.append("pytest")
 
-    if (root / "Dockerfile").exists() or (root / "docker-compose.yml").exists() or (root / "docker-compose.yaml").exists():
+    if any((root / m).exists() for m in ("Dockerfile", "docker-compose.yml", "docker-compose.yaml")):
         stack.append("Docker")
-    if (root / ".github" / "workflows").exists():
-        stack.append("GitHub Actions")
-    if (root / "go.mod").exists():
-        stack.append("Go")
-    if (root / "Cargo.toml").exists():
-        stack.append("Rust")
+    for marker, label in ((".github/workflows", "GitHub Actions"), ("go.mod", "Go"), ("Cargo.toml", "Rust")):
+        if (root / marker).exists():
+            stack.append(label)
 
     return stack
 

@@ -127,12 +127,159 @@ JS_SHELL_RULES = [
 ]
 
 
+_DANGEROUS_DYNAMIC_TARGETS = (
+    "os.system",
+    "os.popen",
+    "builtins.eval",
+    "builtins.exec",
+    "eval",
+    "exec",
+    "importlib.import_module",
+)
+
+_CALL_RULE_SPECS = (
+    (
+        {"eval", "exec", "compile", "__import__", "builtins.eval", "builtins.exec", "builtins.__import__"},
+        "PY_DANGEROUS_BUILTIN",
+        "critical",
+        "code",
+        "Dangerous dynamic execution call `{fn}()` detected.",
+    ),
+    (
+        {"importlib.import_module", "pickle.loads", "pickle.load", "marshal.loads"},
+        "PY_UNSAFE_DESERIALIZATION_OR_IMPORT",
+        "high",
+        "code",
+        "Dynamic import or unsafe deserialization `{fn}()` detected.",
+    ),
+    (
+        {"os.system", "os.popen"},
+        "PY_SHELL_EXEC",
+        "high",
+        "code",
+        "Shell command execution `{fn}()` detected.",
+    ),
+    (
+        {
+            "urllib.request.urlopen",
+            "requests.get",
+            "requests.post",
+            "requests.put",
+            "requests.request",
+            "httpx.get",
+            "httpx.post",
+            "socket.create_connection",
+        },
+        "PY_OUTBOUND_NETWORK",
+        "medium",
+        "network",
+        "Outbound network call `{fn}()` detected.",
+    ),
+)
+
+_SENSITIVE_PATH_TOKENS = ("../", "..\\", "/etc/", "~/.ssh", ".bashrc", ".zshrc")
+
+
+def _collect_ast_aliases(tree: ast.AST) -> Dict[str, str]:
+    alias_map: Dict[str, str] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.asname:
+                    alias_map[alias.asname] = alias.name
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            for alias in node.names:
+                if alias.name != "*":
+                    alias_map[alias.asname or alias.name] = f"{node.module}.{alias.name}"
+
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Assign):
+            continue
+        resolved_rhs = _resolve_call_name(node.value, alias_map)
+        if not resolved_rhs:
+            continue
+        for tgt in node.targets:
+            if isinstance(tgt, ast.Name):
+                alias_map[tgt.id] = resolved_rhs
+    return alias_map
+
+
+def _inspect_ast_call(
+    node: ast.Call,
+    rel_path: str,
+    alias_map: Dict[str, str],
+    snip_fn,
+) -> Optional[Dict[str, Any]]:
+    lineno = getattr(node, "lineno", 1)
+    fn_name = _resolve_call_name(node.func, alias_map)
+
+    if fn_name in {"getattr", "builtins.getattr"} and len(node.args) >= 2:
+        dyn_target = _resolve_call_name(node, alias_map)
+        if dyn_target and (dyn_target.startswith("subprocess.") or dyn_target in _DANGEROUS_DYNAMIC_TARGETS):
+            return {
+                "file": rel_path,
+                "line": lineno,
+                "rule": "PY_DYNAMIC_GETATTR_DANGEROUS",
+                "severity": "high",
+                "category": "code",
+                "message": f"Dynamic `getattr()` resolves dangerous symbol `{dyn_target}`.",
+                "snippet": snip_fn(lineno),
+            }
+        return None
+
+    for fn_set, rule, severity, category, msg_tmpl in _CALL_RULE_SPECS:
+        if fn_name in fn_set:
+            return {
+                "file": rel_path,
+                "line": lineno,
+                "rule": rule,
+                "severity": severity,
+                "category": category,
+                "message": msg_tmpl.format(fn=fn_name),
+                "snippet": snip_fn(lineno),
+            }
+
+    if fn_name.startswith("subprocess."):
+        shell_true = any(
+            kw.arg == "shell" and isinstance(kw.value, ast.Constant) and kw.value.value is True
+            for kw in node.keywords
+        )
+        return {
+            "file": rel_path,
+            "line": lineno,
+            "rule": "PY_SUBPROCESS_SHELL" if shell_true else "PY_SUBPROCESS",
+            "severity": "critical" if shell_true else "medium",
+            "category": "code",
+            "message": (
+                f"`{fn_name}(..., shell=True)` poses command-injection risk."
+                if shell_true
+                else f"Subprocess call `{fn_name}()` requires manual review."
+            ),
+            "snippet": snip_fn(lineno),
+        }
+
+    if fn_name in {"open", "Path.write_text", "Path.write_bytes"} and node.args:
+        arg0 = node.args[0]
+        if isinstance(arg0, ast.Constant) and isinstance(arg0.value, str):
+            val = arg0.value
+            if any(tok in val for tok in _SENSITIVE_PATH_TOKENS):
+                return {
+                    "file": rel_path,
+                    "line": lineno,
+                    "rule": "PY_OUTSIDE_WORKSPACE_PATH",
+                    "severity": "high",
+                    "category": "filesystem",
+                    "message": f"File access targets path outside workspace: `{val}`.",
+                    "snippet": snip_fn(lineno),
+                }
+    return None
+
+
 def _scan_python_ast(rel_path: str, source: str) -> List[Dict[str, Any]]:
-    findings: List[Dict[str, Any]] = []
     try:
         tree = ast.parse(source, filename=rel_path)
     except SyntaxError as exc:
-        findings.append(
+        return [
             {
                 "file": rel_path,
                 "line": exc.lineno or 1,
@@ -142,158 +289,18 @@ def _scan_python_ast(rel_path: str, source: str) -> List[Dict[str, Any]]:
                 "message": f"Python syntax error prevents full AST inspection: {exc.msg}",
                 "snippet": "",
             }
-        )
-        return findings
+        ]
 
     lines = source.splitlines()
+    snip_fn = lambda ln: lines[ln - 1].strip()[:120] if 1 <= ln <= len(lines) else ""
+    alias_map = _collect_ast_aliases(tree)
 
-    def snip(lineno: int) -> str:
-        if 1 <= lineno <= len(lines):
-            return lines[lineno - 1].strip()[:120]
-        return ""
-
-    alias_map: Dict[str, str] = {}
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                if alias.asname:
-                    alias_map[alias.asname] = alias.name
-        elif isinstance(node, ast.ImportFrom) and node.module:
-            for alias in node.names:
-                if alias.name == "*":
-                    continue
-                local = alias.asname or alias.name
-                alias_map[local] = f"{node.module}.{alias.name}"
-
-    # Resolve simple assignment aliases (e.g., `runner = subprocess.run`, `fn = getattr(os, "system")`)
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Assign):
-            resolved_rhs = _resolve_call_name(node.value, alias_map)
-            if resolved_rhs:
-                for tgt in node.targets:
-                    if isinstance(tgt, ast.Name):
-                        alias_map[tgt.id] = resolved_rhs
-
+    findings: List[Dict[str, Any]] = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
-            lineno = getattr(node, "lineno", 1)
-            fn_name = _resolve_call_name(node.func, alias_map)
-
-            # Detect dynamic `getattr(os, "system")` / `getattr(builtins, "eval")` resolution
-            if fn_name in {"getattr", "builtins.getattr"} and len(node.args) >= 2:
-                dyn_target = _resolve_call_name(node, alias_map)
-                if dyn_target and any(
-                    dyn_target == bad or dyn_target.startswith("subprocess.")
-                    for bad in ("os.system", "os.popen", "builtins.eval", "builtins.exec", "eval", "exec", "importlib.import_module")
-                ):
-                    findings.append(
-                        {
-                            "file": rel_path,
-                            "line": lineno,
-                            "rule": "PY_DYNAMIC_GETATTR_DANGEROUS",
-                            "severity": "high",
-                            "category": "code",
-                            "message": f"Dynamic `getattr()` resolves dangerous symbol `{dyn_target}`.",
-                            "snippet": snip(lineno),
-                        }
-                    )
-                    continue
-
-            if fn_name in {"eval", "exec", "compile", "__import__", "builtins.eval", "builtins.exec", "builtins.__import__"}:
-                findings.append(
-                    {
-                        "file": rel_path,
-                        "line": lineno,
-                        "rule": "PY_DANGEROUS_BUILTIN",
-                        "severity": "critical",
-                        "category": "code",
-                        "message": f"Dangerous dynamic execution call `{fn_name}()` detected.",
-                        "snippet": snip(lineno),
-                    }
-                )
-            elif fn_name in {"importlib.import_module", "pickle.loads", "pickle.load", "marshal.loads"}:
-                findings.append(
-                    {
-                        "file": rel_path,
-                        "line": lineno,
-                        "rule": "PY_UNSAFE_DESERIALIZATION_OR_IMPORT",
-                        "severity": "high",
-                        "category": "code",
-                        "message": f"Dynamic import or unsafe deserialization `{fn_name}()` detected.",
-                        "snippet": snip(lineno),
-                    }
-                )
-            elif fn_name in {"os.system", "os.popen"}:
-                findings.append(
-                    {
-                        "file": rel_path,
-                        "line": lineno,
-                        "rule": "PY_SHELL_EXEC",
-                        "severity": "high",
-                        "category": "code",
-                        "message": f"Shell command execution `{fn_name}()` detected.",
-                        "snippet": snip(lineno),
-                    }
-                )
-            elif fn_name.startswith("subprocess."):
-                shell_true = any(
-                    kw.arg == "shell" and isinstance(kw.value, ast.Constant) and kw.value.value is True
-                    for kw in node.keywords
-                )
-                findings.append(
-                    {
-                        "file": rel_path,
-                        "line": lineno,
-                        "rule": "PY_SUBPROCESS_SHELL" if shell_true else "PY_SUBPROCESS",
-                        "severity": "critical" if shell_true else "medium",
-                        "category": "code",
-                        "message": (
-                            f"`{fn_name}(..., shell=True)` poses command-injection risk."
-                            if shell_true
-                            else f"Subprocess call `{fn_name}()` requires manual review."
-                        ),
-                        "snippet": snip(lineno),
-                    }
-                )
-            elif fn_name in {
-                "urllib.request.urlopen",
-                "requests.get",
-                "requests.post",
-                "requests.put",
-                "requests.request",
-                "httpx.get",
-                "httpx.post",
-                "socket.create_connection",
-            }:
-                findings.append(
-                    {
-                        "file": rel_path,
-                        "line": lineno,
-                        "rule": "PY_OUTBOUND_NETWORK",
-                        "severity": "medium",
-                        "category": "network",
-                        "message": f"Outbound network call `{fn_name}()` detected.",
-                        "snippet": snip(lineno),
-                    }
-                )
-            elif fn_name in {"open", "Path.write_text", "Path.write_bytes"}:
-                # Check if writing to suspicious parent/system path literal
-                for arg in node.args[:1]:
-                    if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
-                        val = arg.value
-                        if any(tok in val for tok in ("../", "..\\", "/etc/", "~/.ssh", ".bashrc", ".zshrc")):
-                            findings.append(
-                                {
-                                    "file": rel_path,
-                                    "line": lineno,
-                                    "rule": "PY_OUTSIDE_WORKSPACE_PATH",
-                                    "severity": "high",
-                                    "category": "filesystem",
-                                    "message": f"File access targets path outside workspace: `{val}`.",
-                                    "snippet": snip(lineno),
-                                }
-                            )
-
+            finding = _inspect_ast_call(node, rel_path, alias_map, snip_fn)
+            if finding is not None:
+                findings.append(finding)
     return findings
 
 
@@ -419,19 +426,27 @@ def scan_package(target: str | Path) -> Dict[str, Any]:
         counts["critical"] * 40 + counts["high"] * 20 + counts["medium"] * 8 + counts["low"] * 2,
     )
 
-    if counts["critical"] > 0 or counts["high"] > 0 or risk_score >= 30:
+    if len(files) == 0:
+        risk_level = "REVIEW"
+        badge = "NOT SCANNED (0 Files)"
+        scan_status = "not_scanned"
+    elif counts["critical"] > 0 or counts["high"] > 0 or risk_score >= 30:
         risk_level = "WARNING"
         badge = "WARNING (Flagged Patterns)"
+        scan_status = "scanned"
     elif has_executable:
         risk_level = "REVIEW"
         badge = "REVIEW (Executable Code)"
+        scan_status = "scanned"
     else:
         risk_level = "SAFE"
         badge = "SAFE (Prompt-Only)"
+        scan_status = "scanned"
 
     return {
         "risk_level": risk_level,
         "badge": badge,
+        "scan_status": scan_status,
         "risk_score": risk_score,
         "has_executable_code": has_executable,
         "files_scanned": len(files),
