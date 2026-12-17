@@ -17,7 +17,8 @@ SCHEMA_VERSION = "2.1.0"
 _INLINE_IGNORE_RE = re.compile(r"engram-ignore(?:\s*:\s*([A-Za-z0-9_,\-\s]+))?", re.IGNORECASE)
 
 SEVERITY_ORDER = ("critical", "high", "medium", "low", "info")
-SEVERITY_WEIGHTS = {"critical": 25, "high": 12, "medium": 5, "low": 2, "info": 0}
+SEVERITY_WEIGHTS = {"critical": 25, "high": 12, "medium": 4, "low": 1, "info": 0}
+SEVERITY_PENALTY_CAPS = {"critical": 100, "high": 100, "medium": 28, "low": 12, "info": 0}
 SARIF_LEVEL_MAP = {
     "critical": "error",
     "high": "error",
@@ -184,7 +185,10 @@ def build_report(
         if sev in summary:
             summary[sev] += 1
 
-    penalty = sum(summary[s] * SEVERITY_WEIGHTS[s] for s in SEVERITY_ORDER)
+    penalty = sum(
+        min(summary[s] * SEVERITY_WEIGHTS[s], SEVERITY_PENALTY_CAPS[s])
+        for s in SEVERITY_ORDER
+    )
     score = max(0, 100 - penalty)
 
     report: Dict[str, Any] = {

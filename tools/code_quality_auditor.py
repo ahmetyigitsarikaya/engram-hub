@@ -37,6 +37,38 @@ DEBUG_RE = re.compile(r"\b(?:console\.log\s*\(|var_dump\s*\(|dd\s*\(|debugger;)"
 EMPTY_CATCH_RE = re.compile(r"catch\s*(?:\([^)]*\))?\s*\{\s*\}")
 
 
+_CONTROL_NODES = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.With, ast.AsyncWith, ast.Try)
+if hasattr(ast, "Match"):
+    _CONTROL_NODES = _CONTROL_NODES + (ast.Match,)  # type: ignore[assignment]
+
+
+def _find_deep_control_nesting(node: ast.AST, depth: int = 0) -> tuple[int, int]:
+    """Return (max_control_depth, first_deep_lineno) inside a Python AST node (flat elif chains stay same depth)."""
+    max_d = depth
+    deep_line = 0
+    is_elif_parent = (
+        isinstance(node, ast.If)
+        and len(node.orelse) == 1
+        and isinstance(node.orelse[0], ast.If)
+    )
+    elif_child = node.orelse[0] if is_elif_parent else None
+    for child in ast.iter_child_nodes(node):
+        if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        if child is elif_child:
+            next_d = depth
+        else:
+            next_d = depth + 1 if isinstance(child, _CONTROL_NODES) else depth
+        if next_d >= 6 and deep_line == 0:
+            deep_line = getattr(child, "lineno", 0) or 0
+        sub_d, sub_ln = _find_deep_control_nesting(child, next_d)
+        if sub_d > max_d:
+            max_d = sub_d
+        if deep_line == 0 and sub_ln:
+            deep_line = sub_ln
+    return max_d, deep_line
+
+
 def _audit_python_ast(rel: str, text: str) -> List[Dict[str, Any]]:
     out: List[Dict[str, Any]] = []
     try:
@@ -55,7 +87,6 @@ def _audit_python_ast(rel: str, text: str) -> List[Dict[str, Any]]:
                     message=f"Function `{node.name}` is {length} lines long (>120).",
                     suggestion="Extract cohesive helper functions to improve readability and testability.",
                 ))
-            # Approximate cyclomatic complexity
             cc = 1 + sum(
                 1 for sub in ast.walk(node)
                 if isinstance(sub, (ast.If, ast.For, ast.AsyncFor, ast.While, ast.ExceptHandler, ast.IfExp, ast.With))
@@ -66,6 +97,14 @@ def _audit_python_ast(rel: str, text: str) -> List[Dict[str, Any]]:
                     rule="HIGH_CYCLOMATIC_COMPLEXITY",
                     message=f"Function `{node.name}` has high cyclomatic complexity (~{cc}).",
                     suggestion="Flatten control flow with guard clauses or split into smaller units.",
+                ))
+            max_nest, nest_line = _find_deep_control_nesting(node, 0)
+            if max_nest >= 6:
+                out.append(make_finding(
+                    fid="QUAL-006", severity="low", category="quality", file=rel, line=nest_line or node.lineno,
+                    rule="DEEP_NESTING",
+                    message=f"Function `{node.name}` has deeply nested control flow (depth {max_nest} >= 6).",
+                    suggestion="Invert conditions using early returns (guard clauses) or extract a helper.",
                 ))
         elif isinstance(node, ast.ExceptHandler):
             if len(node.body) == 1 and isinstance(node.body[0], ast.Pass) and node.type is None:
@@ -99,6 +138,9 @@ def audit_code_quality(target: str | Path) -> Dict[str, Any]:
             findings.extend(_audit_python_ast(rel, text))
 
         todo_count = 0
+        is_python = fp.suffix.lower() == ".py"
+        brace_depth = 0
+        deep_brace_reported = False
         for ln, line in enumerate(lines, 1):
             if TODO_RE.search(line):
                 todo_count += 1
@@ -108,14 +150,17 @@ def audit_code_quality(target: str | Path) -> Dict[str, Any]:
                     rule="LEFTOVER_DEBUG_LOG", message="Leftover debug call (`console.log` / `var_dump` / `debugger`).",
                     suggestion="Remove debug statements or route through structured logging.", snippet=line.strip(),
                 ))
-            # Deep indentation heuristic (6+ levels = 24+ leading spaces)
-            leading = len(line) - len(line.lstrip(" "))
-            if leading >= 24 and BRANCH_RE.search(line):
-                findings.append(make_finding(
-                    fid="QUAL-006", severity="low", category="quality", file=rel, line=ln,
-                    rule="DEEP_NESTING", message="Deeply nested control block (>=6 indentation levels).",
-                    suggestion="Invert conditions using early returns (guard clauses).", snippet=line.strip(),
-                ))
+            if not is_python:
+                stripped = line.strip()
+                if not stripped.startswith(("//", "/*", "*")):
+                    brace_depth = max(0, brace_depth + stripped.count("{") - stripped.count("}"))
+                    if brace_depth >= 7 and not deep_brace_reported and re.match(r"^(?:if|for|while|switch|try)\b", stripped):
+                        deep_brace_reported = True
+                        findings.append(make_finding(
+                            fid="QUAL-006", severity="low", category="quality", file=rel, line=ln,
+                            rule="DEEP_NESTING", message=f"Deeply nested control block (brace depth {brace_depth}).",
+                            suggestion="Invert conditions using early returns (guard clauses).", snippet=stripped,
+                        ))
 
         if todo_count >= 5:
             findings.append(make_finding(
@@ -131,11 +176,18 @@ def audit_code_quality(target: str | Path) -> Dict[str, Any]:
                 suggestion="Log, wrap, or explicitly document intentional error suppression.",
             ))
 
-        # Simple 8-line normalized block duplication check (skip tests)
+        # Simple 8-line normalized block duplication check (skip tests & import boilerplate)
         if not rel.startswith("tests/"):
             norm_lines = [ln.strip() for ln in lines if ln.strip() and not ln.strip().startswith(("#", "//", "*"))]
             for i in range(0, len(norm_lines) - 8, 8):
-                chunk = "\n".join(norm_lines[i : i + 8])
+                slice_lines = norm_lines[i : i + 8]
+                import_like = sum(
+                    1 for s in slice_lines
+                    if s.startswith(("import ", "from ", "REPO_ROOT", "sys.path", "if str(REPO_ROOT)"))
+                )
+                if import_like >= 4:
+                    continue
+                chunk = "\n".join(slice_lines)
                 if len(chunk) < 160:
                     continue
                 digest = hashlib.sha256(chunk.encode("utf-8")).hexdigest()[:16]

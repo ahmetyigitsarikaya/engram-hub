@@ -4,6 +4,16 @@ All notable changes to `engram-hub` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.1] - 2026-12-17
+
+### Added
+- **PyPI Packaging & Trusted Publishing (`pyproject.toml`, `engram_hub/`, `.github/workflows/publish-pypi.yml`)**: Enables one-command installation via `pipx install engram-hub` / `pip install engram-hub` with a clean namespaced runtime bundle and automatic OIDC PyPI publishing on GitHub Releases.
+- **Expanded External Linter Support**: `tools/audit_runner.py --external` now also integrates `mypy`, `bandit`, `semgrep`, `tsc`, and `cppcheck` when installed locally.
+
+### Fixed
+- **AST Control-Flow Nesting Precision**: `tools/code_quality_auditor.py` now measures true Python AST control nesting (treating flat `if/elif` chains at the same depth and ignoring multiline calls/dicts) and skips CLI import boilerplate in `DUPLICATE_CODE_BLOCK`.
+- **Calibrated Audit Scoring**: `tools/audit_schema.py` applies penalty caps to `medium` (max -28) and `low` (max -12) while keeping `critical`/`high` uncapped so clean large repositories are scored realistically.
+
 ## [2.1.0] - 2026-12-17
 
 ### Added

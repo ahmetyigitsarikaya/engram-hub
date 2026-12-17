@@ -1,0 +1,100 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "engram-hub"
+dynamic = ["version"]
+description = "Local-first hub for AI agent skills, persistent SQLite/FTS5 hybrid memory (MCP), multi-language SARIF auditors, and zero-git GitHub installs."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+authors = [
+  { name = "Ahmet Yigit Sarikaya" },
+]
+keywords = [
+  "ai-agents",
+  "mcp",
+  "model-context-protocol",
+  "agent-skills",
+  "sqlite-fts5",
+  "static-analysis",
+  "sarif",
+  "developer-tools",
+  "local-first",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Environment :: Web Environment",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Software Development :: Quality Assurance",
+  "Topic :: Software Development :: Libraries :: Application Frameworks",
+]
+dependencies = [
+  "fastapi>=0.115.0",
+  "uvicorn[standard]>=0.30.0",
+  "pydantic>=2.0.0",
+  "python-multipart>=0.0.9",
+]
+
+[project.urls]
+Homepage = "https://github.com/ahmetyigitsarikaya/engram-hub"
+Repository = "https://github.com/ahmetyigitsarikaya/engram-hub"
+Issues = "https://github.com/ahmetyigitsarikaya/engram-hub/issues"
+Changelog = "https://github.com/ahmetyigitsarikaya/engram-hub/blob/main/CHANGELOG.md"
+
+[project.scripts]
+engram-hub = "engram_hub:cli_main"
+
+[tool.hatch.version]
+path = "VERSION"
+pattern = "(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)"
+
+[tool.hatch.build.targets.wheel]
+packages = ["engram_hub"]
+exclude = [
+  "**/__pycache__",
+  "**/*.pyc",
+  "**/*.pyo",
+  "skills/community-*",
+  "hub/frontend/node_modules",
+]
+
+[tool.hatch.build.targets.wheel.force-include]
+"VERSION" = "engram_hub/_bundle/VERSION"
+"AGENTS.md" = "engram_hub/_bundle/AGENTS.md"
+"LICENSE" = "engram_hub/_bundle/LICENSE"
+"THIRD_PARTY_LICENSES.md" = "engram_hub/_bundle/THIRD_PARTY_LICENSES.md"
+"engram_cli.py" = "engram_hub/_bundle/engram_cli.py"
+"installer_core.py" = "engram_hub/_bundle/installer_core.py"
+"install.py" = "engram_hub/_bundle/install.py"
+"update.py" = "engram_hub/_bundle/update.py"
+"hub.py" = "engram_hub/_bundle/hub.py"
+"config" = "engram_hub/_bundle/config"
+"orchestrator" = "engram_hub/_bundle/orchestrator"
+"profiles" = "engram_hub/_bundle/profiles"
+"memory" = "engram_hub/_bundle/memory"
+"tools" = "engram_hub/_bundle/tools"
+"workflows" = "engram_hub/_bundle/workflows"
+"registry" = "engram_hub/_bundle/registry"
+"skills" = "engram_hub/_bundle/skills"
+"hub/backend" = "engram_hub/_bundle/hub/backend"
+"hub/frontend/dist" = "engram_hub/_bundle/hub/frontend/dist"
+
+[tool.hatch.build.targets.sdist]
+exclude = [
+  "/.venv",
+  "/third_party",
+  "/dist",
+  "/hub/frontend/node_modules",
+  "/skills/community-*",
+  "**/__pycache__",
+  "**/*.pyc",
+]

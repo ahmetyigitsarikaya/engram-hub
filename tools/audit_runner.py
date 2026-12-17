@@ -90,10 +90,20 @@ def _run_optional_external_linters(root: Path, stack: List[str]) -> tuple[List[s
     checks = []
     if "Python" in stack and shutil.which("ruff"):
         checks.append(("ruff", ["ruff", "check", "--output-format=concise", str(root)]))
+    if "Python" in stack and shutil.which("mypy"):
+        checks.append(("mypy", ["mypy", "--ignore-missing-imports", "--no-error-summary", str(root)]))
+    if "Python" in stack and shutil.which("bandit"):
+        checks.append(("bandit", ["bandit", "-r", "-q", "-ll", str(root)]))
+    if shutil.which("semgrep"):
+        checks.append(("semgrep", ["semgrep", "--config", "auto", "--quiet", "--error", str(root)]))
+    if any(s in stack for s in ("TypeScript", "JavaScript", "React")) and shutil.which("npx") and (root / "tsconfig.json").exists():
+        checks.append(("tsc", ["npx", "--no-install", "tsc", "--noEmit"]))
     if "Go" in stack and shutil.which("go") and (root / "go.mod").exists():
         checks.append(("go vet", ["go", "vet", "./..."]))
     if "Rust" in stack and shutil.which("cargo") and (root / "Cargo.toml").exists():
         checks.append(("cargo clippy", ["cargo", "clippy", "--quiet", "--message-format=short"]))
+    if any(s in stack for s in ("C++", "C")) and shutil.which("cppcheck"):
+        checks.append(("cppcheck", ["cppcheck", "--quiet", "--enable=warning,performance", str(root)]))
 
     for name, cmd in checks:
         used.append(name)

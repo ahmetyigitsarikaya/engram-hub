@@ -12,6 +12,7 @@ Single entrypoint for all platform workflows:
   python engram_cli.py hub [--port N --no-browser]
   python engram_cli.py hook [install|uninstall] [path]
   python engram_cli.py export-ide --ide cursor|claude|agents [--profile P] [--target DIR]
+  python engram_cli.py install [--yes|--doctor|--uninstall|--profile P]
   python engram_cli.py doctor
   python engram_cli.py update [--github|--dry-run|--check|--profile P]
 """
@@ -60,6 +61,9 @@ def main(argv: list[str] | None = None) -> int:
     if cmd == "export-ide":
         from tools.ide_exporter import main as exp_main
         return exp_main(rest)
+    if cmd == "install":
+        from install import main as inst_main
+        return inst_main(rest)
     if cmd == "doctor":
         from install import main as inst_main
         return inst_main(["--doctor", *rest])

@@ -59,6 +59,15 @@ git clone https://github.com/ahmetyigitsarikaya/engram-hub.git
 cd engram-hub
 ```
 
+### Option A — Install from PyPI (One Command)
+```bash
+pipx install engram-hub
+# or: pip install engram-hub
+
+engram-hub install --yes
+engram-hub hub
+```
+
 ### Option B — Zero-Git (Download Release ZIP)
 1. Download the latest `Source code (zip)` from [Releases](https://github.com/ahmetyigitsarikaya/engram-hub/releases).
 2. Extract it anywhere on disk and open a terminal inside the folder.
@@ -108,7 +117,8 @@ python engram_cli.py export-ide --ide cursor --profile all # Export rules for Cu
 ```text
 engram-hub/
 ├── AGENTS.md                       # Compact global rules & two-layer routing pointer
-├── VERSION                         # Semantic version (2.0.0)
+├── VERSION                         # Semantic version (2.1.1)
+├── pyproject.toml                  # PEP 621 PyPI package & `engram-hub` CLI entrypoint
 ├── engram_cli.py                   # Unified CLI (scan, audit, recommend, profile, brain, hub, hook, export-ide)
 ├── installer_core.py               # Pure-Python install, update, profile, doctor & uninstall engine
 ├── install.py / update.py          # Interactive installer & one-command updater (--profile)
