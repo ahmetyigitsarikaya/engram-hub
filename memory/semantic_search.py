@@ -158,3 +158,50 @@ def backup_sqlite_db(src_path: Union[str, Path], dst_path: Union[str, Path]) -> 
 
     os.replace(tmp_dst, dst)
     return {"ok": True, "backup_path": str(dst), "integrity": "ok"}
+
+
+def rotate_backups(backups_dir: Union[str, Path], *, keep: int = 10, pattern: str = "brain.*.db") -> List[str]:
+    """Prune older DB backups while always preserving at least `keep` (min 1) newest files (DATA-03)."""
+    bdir = Path(backups_dir).expanduser().resolve()
+    if not bdir.is_dir():
+        return []
+    keep_n = max(1, int(keep))
+    files = sorted(bdir.glob(pattern), key=lambda p: p.stat().st_mtime, reverse=True)
+    removed: List[str] = []
+    for old in files[keep_n:]:
+        try:
+            old.unlink()
+            removed.append(old.name)
+        except OSError:
+            continue
+    return removed
+
+
+def restore_sqlite_db(backup_path: Union[str, Path], target_db_path: Union[str, Path]) -> Dict[str, Any]:
+    """
+    Verify a backup SQLite DB (integrity_check + schema presence) before restoring
+    it over `target_db_path` atomically (DATA-03). Never corrupts live DB on invalid backup.
+    """
+    bak = Path(backup_path).expanduser().resolve()
+    target = Path(target_db_path).expanduser().resolve()
+    if not bak.is_file():
+        raise FileNotFoundError(f"Backup file not found: {bak}")
+
+    conn = sqlite3.connect(str(bak), timeout=15.0)
+    try:
+        chk = conn.execute("PRAGMA integrity_check").fetchone()
+        if not chk or str(chk[0]).lower() != "ok":
+            raise ValueError(f"Backup failed integrity_check: {chk}")
+        tables = {
+            r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
+        }
+        if "memories" not in tables:
+            raise ValueError("Backup is missing required 'memories' table; restore aborted.")
+        count = int(conn.execute("SELECT COUNT(*) FROM memories").fetchone()[0])
+    except sqlite3.DatabaseError as exc:
+        raise ValueError(f"Backup file is corrupted or not a valid SQLite DB: {exc}") from exc
+    finally:
+        conn.close()
+
+    res = backup_sqlite_db(bak, target)
+    return {"ok": True, "restored_to": res["backup_path"], "memories_count": count, "integrity": "ok"}

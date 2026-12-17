@@ -152,20 +152,54 @@ def _scan_python_ast(rel_path: str, source: str) -> List[Dict[str, Any]]:
             return lines[lineno - 1].strip()[:120]
         return ""
 
-    imported_names: Set[str] = set()
+    alias_map: Dict[str, str] = {}
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
-                imported_names.add(alias.name.split(".")[0])
+                if alias.asname:
+                    alias_map[alias.asname] = alias.name
         elif isinstance(node, ast.ImportFrom) and node.module:
-            imported_names.add(node.module.split(".")[0])
+            for alias in node.names:
+                if alias.name == "*":
+                    continue
+                local = alias.asname or alias.name
+                alias_map[local] = f"{node.module}.{alias.name}"
+
+    # Resolve simple assignment aliases (e.g., `runner = subprocess.run`, `fn = getattr(os, "system")`)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            resolved_rhs = _resolve_call_name(node.value, alias_map)
+            if resolved_rhs:
+                for tgt in node.targets:
+                    if isinstance(tgt, ast.Name):
+                        alias_map[tgt.id] = resolved_rhs
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
             lineno = getattr(node, "lineno", 1)
-            fn_name = _resolve_call_name(node.func)
+            fn_name = _resolve_call_name(node.func, alias_map)
 
-            if fn_name in {"eval", "exec", "compile", "__import__"}:
+            # Detect dynamic `getattr(os, "system")` / `getattr(builtins, "eval")` resolution
+            if fn_name in {"getattr", "builtins.getattr"} and len(node.args) >= 2:
+                dyn_target = _resolve_call_name(node, alias_map)
+                if dyn_target and any(
+                    dyn_target == bad or dyn_target.startswith("subprocess.")
+                    for bad in ("os.system", "os.popen", "builtins.eval", "builtins.exec", "eval", "exec", "importlib.import_module")
+                ):
+                    findings.append(
+                        {
+                            "file": rel_path,
+                            "line": lineno,
+                            "rule": "PY_DYNAMIC_GETATTR_DANGEROUS",
+                            "severity": "high",
+                            "category": "code",
+                            "message": f"Dynamic `getattr()` resolves dangerous symbol `{dyn_target}`.",
+                            "snippet": snip(lineno),
+                        }
+                    )
+                    continue
+
+            if fn_name in {"eval", "exec", "compile", "__import__", "builtins.eval", "builtins.exec", "builtins.__import__"}:
                 findings.append(
                     {
                         "file": rel_path,
@@ -263,12 +297,20 @@ def _scan_python_ast(rel_path: str, source: str) -> List[Dict[str, Any]]:
     return findings
 
 
-def _resolve_call_name(func: ast.AST) -> str:
+def _resolve_call_name(func: ast.AST, alias_map: Optional[Dict[str, str]] = None) -> str:
+    aliases = alias_map or {}
     if isinstance(func, ast.Name):
-        return func.id
+        return aliases.get(func.id, func.id)
     if isinstance(func, ast.Attribute):
-        parent = _resolve_call_name(func.value)
+        parent = _resolve_call_name(func.value, aliases)
         return f"{parent}.{func.attr}" if parent else func.attr
+    if isinstance(func, ast.Call):
+        callee = _resolve_call_name(func.func, aliases)
+        if callee in {"getattr", "builtins.getattr"} and len(func.args) >= 2:
+            base = _resolve_call_name(func.args[0], aliases)
+            attr_node = func.args[1]
+            if base and isinstance(attr_node, ast.Constant) and isinstance(attr_node.value, str):
+                return f"{base}.{attr_node.value}"
     return ""
 
 

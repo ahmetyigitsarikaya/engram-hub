@@ -13,7 +13,8 @@ import re
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
-SCHEMA_VERSION = "2.1.0"
+_VERSION_FILE = Path(__file__).resolve().parent.parent / "VERSION"
+SCHEMA_VERSION = _VERSION_FILE.read_text(encoding="utf-8").strip() if _VERSION_FILE.exists() else "2.2.1"
 _INLINE_IGNORE_RE = re.compile(r"engram-ignore(?:\s*:\s*([A-Za-z0-9_,\-\s]+))?", re.IGNORECASE)
 
 SEVERITY_ORDER = ("critical", "high", "medium", "low", "info")

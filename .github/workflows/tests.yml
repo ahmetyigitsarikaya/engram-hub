@@ -36,6 +36,7 @@ jobs:
           python tools/skill_token_auditor.py . --fail-on high --format markdown
           python tools/secret_scanner.py . --skip-tests --fail-on high --format markdown
           python tools/license_compliance_auditor.py . --fail-on high --format markdown
+          python tools/check_version_sync.py
 
   frontend-build-and-audit:
     timeout-minutes: 15

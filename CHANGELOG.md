@@ -4,6 +4,15 @@ All notable changes to `engram-hub` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.2] - 2026-12-17
+
+### Security & Reliability
+- **AST Alias & Dynamic Call Resolution (`SEC-01`)**: `hub/backend/security_scanner.py` now resolves `import x as y`, `from x import y as z`, assignment aliases (`runner = subprocess.run`), and `getattr(os, "system")` dynamic lookups (`PY_DYNAMIC_GETATTR_DANGEROUS`), and never marks syntax-error Python files as `SAFE`.
+- **External Registry Trust Enforcement (`SUP-02`)**: Packages from third-party `extra_registries` are never sent GitHub credentials and are enforced to `trust_tier = "community"` server-side.
+- **Complete Self-Update Manifest & Single Version Source (`REL-01`, `REL-02`)**: Added `engram_cli.py`, `engram_hub`, `pyproject.toml`, `profiles`, `SECURITY.md`, `CHANGELOG.md`, and `docs` to `CORE_UPDATE_ENTRIES`; `mcp_server.py`, `audit_schema.py`, and `github_engine.py` read `VERSION` dynamically; added `tools/check_version_sync.py` in CI.
+- **DB Migration Guard, Bounded Dedup & Backup Rotation/Restore (`DATA-01`, `DATA-02`, `DATA-03`)**: Added ordered transactional migration runner with fail-closed forward-version check, `DEDUP_CANDIDATE_CAP = 200` on `_find_duplicate()`, `rotate_backups(keep=10)`, and integrity-verified `restore_sqlite_db()`.
+- **Adversarial Regression Suite**: Added `tests/test_remaining_gaps.py` (**52/52 tests passing**).
+
 ## [2.2.1] - 2026-12-17
 
 ### Added

@@ -658,9 +658,10 @@ def update_installation(
         backups_dir = get_brain_dir(home_dir) / "backups"
         backups_dir.mkdir(parents=True, exist_ok=True)
         db_backup_path = backups_dir / f"brain.{timestamp_slug()}.db"
-        from memory.brain_store import backup_sqlite_db
+        from memory.semantic_search import backup_sqlite_db, rotate_backups
 
         backup_sqlite_db(brain_db, db_backup_path)
+        rotate_backups(backups_dir, keep=10)
 
     res = install_or_reconfigure(
         repo_root,

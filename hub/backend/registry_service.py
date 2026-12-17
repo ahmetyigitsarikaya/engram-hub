@@ -144,12 +144,12 @@ def load_merged_catalog(
     seen_ids = {p["id"] for p in packages if "id" in p}
     registry_sources = [{"source": "local", "status": "ok", "count": len(packages)}]
 
-    cfg = load_hub_config(repo_root)
+    cfg = load_hub_config(repo_root, home_dir=home_dir)
     for reg_url in cfg.get("extra_registries", []):
         try:
             raw, _meta = fetch_url_bytes(
                 reg_url,
-                token=cfg.get("github_token", ""),
+                token="",  # Never send GitHub credentials to arbitrary third-party registries
                 use_etag_cache=True,
                 home_dir=home_dir,
                 timeout=12,
@@ -163,6 +163,8 @@ def load_merged_catalog(
             for p in remote_cat.get("packages", []):
                 if p["id"] not in seen_ids:
                     p = dict(p)
+                    # SUP-02: Local trust policy — external registries cannot self-claim official status
+                    p["trust_tier"] = "community"
                     p["registry_url"] = reg_url
                     packages.append(p)
                     seen_ids.add(p["id"])

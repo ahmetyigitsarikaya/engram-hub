@@ -45,6 +45,7 @@ MAX_CODE_LEN = 120_000
 MAX_TAGS_COUNT = 32
 MAX_SOURCE_FILES_COUNT = 64
 FALLBACK_SCAN_CAP = 500  # DATA-04: Bounded fallback candidate scan for large DBs
+DEDUP_CANDIDATE_CAP = 200  # DATA-02: Bounded candidate cap for duplicate similarity checks
 
 VALID_CATEGORIES = (
     "frontend_pattern",
@@ -201,10 +202,31 @@ class BrainStore:
                     ON audit_runs(project_name, created_at DESC);
                 """
             )
-            # DATA-02: Track schema version via PRAGMA user_version
+            # DATA-01: Ordered transactional migration runner + fail-closed forward-version guard
             cur_ver = int(conn.execute("PRAGMA user_version").fetchone()[0])
-            if cur_ver < SCHEMA_USER_VERSION:
-                conn.execute(f"PRAGMA user_version = {SCHEMA_USER_VERSION}")
+            if cur_ver > SCHEMA_USER_VERSION:
+                raise ValueError(
+                    f"Database schema version {cur_ver} is newer than supported version {SCHEMA_USER_VERSION}; refusing to open."
+                )
+            migrations = [
+                (1, self._migrate_to_v1),
+                (2, self._migrate_to_v2),
+            ]
+            for target_ver, mig_fn in migrations:
+                if cur_ver < target_ver:
+                    mig_fn(conn)
+                    conn.execute(f"PRAGMA user_version = {target_ver}")
+                    cur_ver = target_ver
+
+    @staticmethod
+    def _migrate_to_v1(conn: sqlite3.Connection) -> None:
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_memories_proj_cat ON memories(normalized_project, category)")
+
+    @staticmethod
+    def _migrate_to_v2(conn: sqlite3.Connection) -> None:
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_audit_runs_project ON audit_runs(project_name, created_at DESC)"
+        )
 
     def schema_version(self) -> int:
         with self._connect() as conn:
@@ -280,10 +302,11 @@ class BrainStore:
         if exact is not None:
             return exact
 
-        # 2. High similarity match within same project & category
+        # 2. High similarity match within same project & category (bounded by DEDUP_CANDIDATE_CAP)
         candidates = conn.execute(
-            "SELECT * FROM memories WHERE normalized_project = ? AND category = ?",
-            (norm_project, category),
+            "SELECT * FROM memories WHERE normalized_project = ? AND category = ? "
+            "ORDER BY updated_at DESC LIMIT ?",
+            (norm_project, category, DEDUP_CANDIDATE_CAP),
         ).fetchall()
         probe = f"{norm_title} {normalize_text(summary)}".strip()
         if not probe:

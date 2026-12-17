@@ -22,9 +22,14 @@ if str(REPO_ROOT) not in sys.path:
 
 from memory.brain_store import VALID_CATEGORIES, VALID_RELATIONS, BrainStore
 
+def _read_canonical_version() -> str:
+    vf = REPO_ROOT / "VERSION"
+    return vf.read_text(encoding="utf-8").strip() if vf.exists() else "2.2.1"
+
+
 SERVER_INFO = {
     "name": "agent-brain-mcp",
-    "version": "2.2.0",
+    "version": _read_canonical_version(),
 }
 SUPPORTED_PROTOCOLS = ("2025-03-26", "2024-11-05")
 

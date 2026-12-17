@@ -54,6 +54,11 @@ TRUSTED_GITHUB_TOKEN_HOSTS: Set[str] = {
 CORE_UPDATE_ENTRIES = (
     "VERSION",
     "AGENTS.md",
+    "SECURITY.md",
+    "CHANGELOG.md",
+    "pyproject.toml",
+    "engram_cli.py",
+    "engram_hub",
     "installer_core.py",
     "install.py",
     "update.py",
@@ -63,12 +68,20 @@ CORE_UPDATE_ENTRIES = (
     "requirements.txt",
     "README.md",
     "orchestrator",
+    "profiles",
     "memory",
     "tools",
     "workflows",
     "registry",
+    "docs",
     "hub",
 )
+
+_PACKAGE_ROOT = Path(__file__).resolve().parent.parent.parent
+
+
+def _current_user_agent() -> str:
+    return f"engram-hub/{read_repo_version(_PACKAGE_ROOT)}"
 
 DEFAULT_HUB_CONFIG: Dict[str, Any] = {
     "github_repo": "ahmetyigitsarikaya/engram-hub",
@@ -270,7 +283,7 @@ def fetch_url_bytes(
         token_hosts |= {h.lower() for h in trusted_token_hosts}
 
     headers = {
-        "User-Agent": "engram-hub/2.2.0",
+        "User-Agent": _current_user_agent(),
         "Accept": "application/vnd.github+json, application/octet-stream, */*",
     }
     # SEC-01: Attach GitHub Bearer token ONLY to explicitly trusted GitHub hosts
@@ -801,9 +814,10 @@ def perform_self_update(
         db_backup = None
         if brain_db.exists():
             db_backup = backups_root / f"brain.pre-self-update-{slug}.db"
-            from memory.brain_store import backup_sqlite_db
+            from memory.semantic_search import backup_sqlite_db, rotate_backups
 
             backup_sqlite_db(brain_db, db_backup)
+            rotate_backups(backups_root, keep=10)
 
         # 3. Apply update atomically with automatic rollback on any error
         try:
