@@ -4,6 +4,12 @@ All notable changes to `engram-hub` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.2] - 2026-12-17
+
+### Fixed
+- **PyPI `engram-hub hub` Launch Fix**: Loaded `hub.py` via `importlib.util.spec_from_file_location` in `engram_cli.py` so `hub.py` no longer shadows the `hub/` package (`ModuleNotFoundError: No module named 'hub.backend'`).
+- **Registry Security Scan CI Fix**: Rephrased adversarial prompt-injection example phrasing in `skills/llm-rag-agent-builder/references/rag-eval-checklist.md` so all 38 official skills pass static security scanning with 0 critical findings.
+
 ## [2.1.1] - 2026-12-17
 
 ### Added

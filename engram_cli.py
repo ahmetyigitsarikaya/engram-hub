@@ -53,8 +53,14 @@ def main(argv: list[str] | None = None) -> int:
         from memory.memory_cli import main as brain_main
         return brain_main(rest)
     if cmd == "hub":
-        from hub import main as hub_main
-        return hub_main(rest)
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("_engram_hub_launcher", REPO_ROOT / "hub.py")
+        if spec is None or spec.loader is None:
+            raise RuntimeError("Unable to load hub.py")
+        hub_mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(hub_mod)
+        return int(hub_mod.main(rest))
     if cmd == "hook":
         from tools.git_hooks import main as hook_main
         return hook_main(rest)
