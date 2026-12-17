@@ -1,0 +1,8 @@
+{
+  "github_repo": "ahmetyigitsarikaya/engram-hub",
+  "branch": "main",
+  "api_base": "https://api.github.com",
+  "raw_base": "https://raw.githubusercontent.com",
+  "github_token": "",
+  "extra_registries": []
+}

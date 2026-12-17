@@ -1,0 +1,42 @@
+# Third-party reference staging & Store-installed community skills (never committed)
+third_party/
+skills/community-*/
+
+# Python virtual environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+
+# Node & frontend build deps (keep pre-built hub/frontend/dist for Zero-Node runtime)
+node_modules/
+npm-debug.log*
+dist/
+!hub/frontend/dist/
+
+# Secrets, local databases, state & backups
+.env
+.env.*
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite*
+install_state.json
+*.bak
+*.token
+*.tmp
+*.log
+
+# OS & Editor artifacts
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/

@@ -1,0 +1,199 @@
+export type NavSection = "overview" | "store" | "skills" | "studio" | "brain" | "settings";
+
+export interface ActivityItem {
+  id: string;
+  title: string;
+  detail?: string;
+  status: "running" | "success" | "error";
+  timestamp: string;
+}
+
+export interface DoctorCheck {
+  name: string;
+  ok: boolean;
+  detail: string;
+}
+
+export interface DoctorReport {
+  ok: boolean;
+  installed_version?: string;
+  repo_version?: string;
+  checks: DoctorCheck[];
+}
+
+export interface OverviewData {
+  version: string;
+  repo_root: string;
+  antigravity_installed: boolean;
+  install_state: Record<string, unknown> | null;
+  counts: {
+    skills_total: number;
+    skills_active: number;
+    workflows: number;
+    tools: number;
+    mcp_servers: number;
+    memories: number;
+    links: number;
+  };
+  brain_stats: {
+    db_path: string;
+    total_memories: number;
+    total_links: number;
+    by_category: Record<string, number>;
+    by_project: Record<string, number>;
+  };
+}
+
+export interface SecurityFinding {
+  file: string;
+  line: number;
+  rule: string;
+  severity: "critical" | "high" | "medium" | "low";
+  category: string;
+  message: string;
+  snippet: string;
+}
+
+export interface SecurityReport {
+  risk_level: "SAFE" | "REVIEW" | "WARNING";
+  badge: string;
+  risk_score: number;
+  has_executable_code: boolean;
+  files_scanned: number;
+  file_tree: string[];
+  counts: Record<string, number>;
+  findings: SecurityFinding[];
+  preview_markdown: string;
+}
+
+export interface CatalogPackage {
+  id: string;
+  name: string;
+  type: "skill" | "tool" | "mcp_server" | "workflow";
+  version: string;
+  author: string;
+  description: string;
+  tags: string[];
+  license: string;
+  antigravity_compatible: boolean;
+  trust_tier: "official" | "verified_community" | "community";
+  execution_type: "prompt_only" | "python_cli" | "mcp_stdio";
+  source: {
+    kind: "builtin" | "github";
+    path?: string;
+    repo?: string;
+    branch?: string;
+    subpath?: string;
+    raw_url?: string;
+    mcp_command?: string;
+    mcp_args?: string[];
+  };
+  requirements?: string[];
+  homepage?: string;
+  installed?: boolean;
+  enabled?: boolean;
+}
+
+export interface CatalogBundle {
+  id: string;
+  name: string;
+  type: "bundle";
+  description: string;
+  tags: string[];
+  package_ids: string[];
+  trust_tier: string;
+}
+
+export interface CatalogResponse {
+  schema_version: number;
+  updated_at: string;
+  packages: CatalogPackage[];
+  bundles: CatalogBundle[];
+  registries: Array<{ source: string; status: string; count?: number; error?: string }>;
+}
+
+export interface SkillSummary {
+  id: string;
+  name: string;
+  description: string;
+  priority: string;
+  triggers: string[];
+  enabled: boolean;
+  origin: "official" | "custom";
+  files: string[];
+  lines: number;
+}
+
+export interface WorkflowItem {
+  id: string;
+  name: string;
+  description: string;
+  content: string;
+}
+
+export interface MemoryLink {
+  id: number;
+  direction: "outgoing" | "incoming";
+  source_id: number;
+  target_id: number;
+  relation: string;
+  note: string;
+  peer_id: number;
+  peer_title: string;
+  peer_project: string;
+}
+
+export interface MemoryItem {
+  id: number;
+  project_name: string;
+  title: string;
+  category: string;
+  tags: string[];
+  summary: string;
+  content: string;
+  code_snippet: string;
+  source_files: string[];
+  usage_count: number;
+  created_at: string;
+  updated_at: string;
+  links?: MemoryLink[];
+}
+
+export interface GraphData {
+  nodes: Array<{
+    id: number;
+    title: string;
+    project_name: string;
+    category: string;
+    tags: string[];
+    usage_count: number;
+  }>;
+  edges: Array<{
+    source_id: number;
+    target_id: number;
+    relation: string;
+    note: string;
+  }>;
+}
+
+export interface HubConfig {
+  github_repo: string;
+  branch: string;
+  api_base: string;
+  raw_base: string;
+  github_token: string;
+  has_github_token: boolean;
+  extra_registries: string[];
+}
+
+export interface ReleaseInfo {
+  configured: boolean;
+  offline: boolean;
+  github_repo?: string;
+  local_version: string;
+  latest_version: string;
+  update_available: boolean;
+  changelog: string;
+  release_url: string;
+  message?: string;
+}

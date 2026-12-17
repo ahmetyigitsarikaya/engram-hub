@@ -1,0 +1,636 @@
+#!/usr/bin/env python3
+"""
+Zero-Git GitHub Engine for AiSkillSet Hub.
+
+Works with ZERO `git` installation using pure Python stdlib (`urllib`, `zipfile`,
+`hashlib`, `json`, `shutil`). Provides:
+- Hub configuration load/save (`config/hub_config.json`) with ETag HTTP caching
+- Smart offline / unconfigured fallback to local `registry/catalog.json`
+- Zero-Git package fetching from:
+    1. GitHub repo root (`https://github.com/owner/repo`)
+    2. GitHub subfolder (`https://github.com/owner/repo/tree/branch/sub/path`)
+    3. Direct raw file (`https://raw.githubusercontent.com/.../SKILL.md` or `/blob/...`)
+    4. Local `.zip` upload (with strict zip-slip and size bounds)
+- Zero-Git Self-Update via GitHub Releases API with atomic backup + rollback
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import shutil
+import tempfile
+import urllib.error
+import urllib.parse
+import urllib.request
+import zipfile
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+from installer_core import (
+    get_brain_dir,
+    read_json_safe,
+    read_repo_version,
+    timestamp_slug,
+    update_installation,
+    write_json_clean,
+)
+
+MAX_ZIP_UNCOMPRESSED_BYTES = 100 * 1024 * 1024  # 100 MB safety ceiling
+CORE_UPDATE_ENTRIES = (
+    "VERSION",
+    "AGENTS.md",
+    "installer_core.py",
+    "install.py",
+    "update.py",
+    "hub.py",
+    "install.ps1",
+    "install.sh",
+    "requirements.txt",
+    "README.md",
+    "orchestrator",
+    "memory",
+    "tools",
+    "workflows",
+    "registry",
+    "hub",
+)
+
+DEFAULT_HUB_CONFIG: Dict[str, Any] = {
+    "github_repo": "ahmetyigitsarikaya/engram-hub",
+    "branch": "main",
+    "api_base": "https://api.github.com",
+    "raw_base": "https://raw.githubusercontent.com",
+    "github_token": "",
+    "extra_registries": [],
+}
+
+
+def get_hub_config_path(repo_root: Path) -> Path:
+    return repo_root / "config" / "hub_config.json"
+
+
+def load_hub_config(repo_root: Path) -> Dict[str, Any]:
+    cfg = dict(DEFAULT_HUB_CONFIG)
+    p = get_hub_config_path(repo_root)
+    if p.exists():
+        stored = read_json_safe(p)
+        cfg.update(stored)
+    return cfg
+
+
+def save_hub_config(repo_root: Path, updates: Dict[str, Any]) -> Dict[str, Any]:
+    cfg = load_hub_config(repo_root)
+    allowed = set(DEFAULT_HUB_CONFIG.keys())
+    for k, v in updates.items():
+        if k in allowed:
+            cfg[k] = v
+    write_json_clean(get_hub_config_path(repo_root), cfg, create_backup=False)
+    return cfg
+
+
+def _get_cache_path(home_dir: Optional[Path] = None) -> Path:
+    return get_brain_dir(home_dir) / "cache" / "http_cache.json"
+
+
+def _load_http_cache(home_dir: Optional[Path] = None) -> Dict[str, Any]:
+    p = _get_cache_path(home_dir)
+    return read_json_safe(p) if p.exists() else {}
+
+
+def _save_http_cache(cache: Dict[str, Any], home_dir: Optional[Path] = None) -> None:
+    write_json_clean(_get_cache_path(home_dir), cache, create_backup=False)
+
+
+def _validate_http_url(url: str) -> str:
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        raise ValueError(f"Unsupported URL scheme: {parsed.scheme}")
+    if not parsed.netloc:
+        raise ValueError(f"Invalid URL: {url}")
+    return url
+
+
+def fetch_url_bytes(
+    url: str,
+    *,
+    token: str = "",
+    use_etag_cache: bool = False,
+    home_dir: Optional[Path] = None,
+    timeout: int = 20,
+) -> Tuple[bytes, Dict[str, Any]]:
+    """Fetch bytes from an HTTP(S) URL with optional GitHub Bearer token and ETag cache."""
+    _validate_http_url(url)
+    headers = {
+        "User-Agent": "AiSkillSet-Hub/1.0",
+        "Accept": "application/vnd.github+json, application/octet-stream, */*",
+    }
+    if token.strip():
+        headers["Authorization"] = f"Bearer {token.strip()}"
+
+    cache = _load_http_cache(home_dir) if use_etag_cache else {}
+    cached_entry = cache.get(url) if use_etag_cache else None
+    if cached_entry and cached_entry.get("etag"):
+        headers["If-None-Match"] = cached_entry["etag"]
+
+    req = urllib.request.Request(url, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = resp.read()
+            etag = resp.headers.get("ETag", "")
+            meta = {"status": resp.status, "etag": etag, "from_cache": False}
+            if use_etag_cache and etag and len(data) <= 2 * 1024 * 1024:
+                try:
+                    cache[url] = {"etag": etag, "body": data.decode("utf-8")}
+                    _save_http_cache(cache, home_dir)
+                except UnicodeDecodeError:
+                    pass
+            return data, meta
+    except urllib.error.HTTPError as exc:
+        if exc.code == 304 and cached_entry and "body" in cached_entry:
+            return cached_entry["body"].encode("utf-8"), {
+                "status": 304,
+                "etag": cached_entry.get("etag", ""),
+                "from_cache": True,
+            }
+        raise
+
+
+def parse_version_tuple(v: str) -> Tuple[int, ...]:
+    cleaned = v.strip().lstrip("vV")
+    nums = [int(x) for x in re.findall(r"\d+", cleaned)]
+    return tuple(nums) if nums else (0, 0, 0)
+
+
+def is_newer_version(remote: str, local: str) -> bool:
+    r = parse_version_tuple(remote)
+    l = parse_version_tuple(local)
+    max_len = max(len(r), len(l))
+    r_pad = r + (0,) * (max_len - len(r))
+    l_pad = l + (0,) * (max_len - len(l))
+    return r_pad > l_pad
+
+
+# ---------------------------------------------------------------------------
+# Safe Zip Extraction (Zip-Slip & Size Bomb Guard)
+# ---------------------------------------------------------------------------
+
+
+def safe_extract_zip(
+    zip_path: Path,
+    dest_dir: Path,
+    *,
+    subpath: str = "",
+    strip_top_dir: bool = True,
+) -> List[str]:
+    """
+    Safely extract a zip archive (or only a specific subpath inside it) into dest_dir.
+    Protects against zip-slip (`../`) and zip bombs.
+    """
+    dest_dir = dest_dir.resolve()
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    sub_norm = subpath.strip("/").replace("\\", "/")
+
+    extracted: List[str] = []
+    total_bytes = 0
+
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        names = [info.filename for info in zf.infolist() if not info.is_dir()]
+        top_prefix = ""
+        if strip_top_dir and names:
+            first_segments = {n.split("/", 1)[0] for n in names if "/" in n}
+            if len(first_segments) == 1:
+                top_prefix = next(iter(first_segments)) + "/"
+
+        for info in zf.infolist():
+            if info.is_dir():
+                continue
+            raw_name = info.filename.replace("\\", "/")
+            if top_prefix and raw_name.startswith(top_prefix):
+                rel = raw_name[len(top_prefix) :]
+            else:
+                rel = raw_name
+
+            if sub_norm:
+                if rel == sub_norm:
+                    rel = Path(rel).name
+                elif rel.startswith(sub_norm + "/"):
+                    rel = rel[len(sub_norm) + 1 :]
+                else:
+                    continue
+
+            rel_clean = rel.lstrip("/")
+            if not rel_clean:
+                continue
+
+            target_path = (dest_dir / rel_clean).resolve()
+            if not target_path.is_relative_to(dest_dir):
+                raise ValueError(f"Zip-slip path traversal blocked: {info.filename}")
+
+            total_bytes += info.file_size
+            if total_bytes > MAX_ZIP_UNCOMPRESSED_BYTES:
+                raise ValueError("Archive exceeds maximum safe uncompressed size limit (100 MB).")
+
+            target_path.parent.mkdir(parents=True, exist_ok=True)
+            with zf.open(info, "r") as src, open(target_path, "wb") as dst:
+                shutil.copyfileobj(src, dst)
+            extracted.append(rel_clean)
+
+    if not extracted:
+        raise ValueError(
+            f"No files found in archive" + (f" matching subpath '{sub_norm}'" if sub_norm else "")
+        )
+    return extracted
+
+
+# ---------------------------------------------------------------------------
+# Zero-Git GitHub URL Parser & Package Fetcher
+# ---------------------------------------------------------------------------
+
+
+def parse_github_url(url: str, *, default_branch: str = "main") -> Dict[str, Any]:
+    """
+    Parse GitHub repo root, subfolder (`/tree/<branch>/<subpath>`), blob, or raw URL.
+    """
+    u = url.strip().rstrip("/")
+    parsed = urllib.parse.urlparse(u)
+    host = parsed.netloc.lower()
+
+    if host == "raw.githubusercontent.com":
+        parts = [p for p in parsed.path.split("/") if p]
+        if len(parts) < 4:
+            raise ValueError(f"Invalid raw GitHub URL: {url}")
+        return {
+            "kind": "raw_file",
+            "owner": parts[0],
+            "repo": parts[1],
+            "branch": parts[2],
+            "subpath": "/".join(parts[3:]),
+            "raw_url": u,
+            "filename": parts[-1],
+        }
+
+    if host in ("github.com", "www.github.com"):
+        parts = [p for p in parsed.path.split("/") if p]
+        if len(parts) < 2:
+            raise ValueError(f"Invalid GitHub repository URL: {url}")
+        owner = parts[0]
+        repo = parts[1].removesuffix(".git")
+        if len(parts) >= 4 and parts[2] == "tree":
+            branch = parts[3]
+            subpath = "/".join(parts[4:])
+            return {
+                "kind": "repo_subpath" if subpath else "repo_root",
+                "owner": owner,
+                "repo": repo,
+                "branch": branch,
+                "subpath": subpath,
+            }
+        if len(parts) >= 5 and parts[2] == "blob":
+            branch = parts[3]
+            subpath = "/".join(parts[4:])
+            return {
+                "kind": "raw_file",
+                "owner": owner,
+                "repo": repo,
+                "branch": branch,
+                "subpath": subpath,
+                "raw_url": f"https://raw.githubusercontent.com/{owner}/{repo}/{branch}/{subpath}",
+                "filename": parts[-1],
+            }
+        return {
+            "kind": "repo_root",
+            "owner": owner,
+            "repo": repo,
+            "branch": default_branch,
+            "subpath": "",
+        }
+
+    # Direct non-GitHub raw file URL (e.g. local mock server or custom host)
+    if parsed.path.lower().endswith((".md", ".py", ".json", ".yaml", ".yml")):
+        return {
+            "kind": "raw_file",
+            "raw_url": u,
+            "filename": Path(parsed.path).name or "SKILL.md",
+            "subpath": "",
+        }
+    if parsed.path.lower().endswith(".zip"):
+        return {"kind": "zip_url", "zip_url": u, "subpath": ""}
+
+    raise ValueError(f"Unsupported source URL format: {url}")
+
+
+def stage_package_from_url(
+    url: str,
+    staging_dir: Path,
+    *,
+    repo_root: Path,
+    subpath_override: str = "",
+    home_dir: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Download a package without `git` into `staging_dir` for security scanning & preview."""
+    cfg = load_hub_config(repo_root)
+    token = cfg.get("github_token", "")
+    spec = parse_github_url(url, default_branch=cfg.get("branch", "main"))
+    if subpath_override:
+        spec["subpath"] = subpath_override
+
+    staging_dir.mkdir(parents=True, exist_ok=True)
+
+    if spec["kind"] == "raw_file":
+        data, _meta = fetch_url_bytes(spec["raw_url"], token=token, home_dir=home_dir)
+        fname = spec.get("filename") or "SKILL.md"
+        out_file = staging_dir / fname
+        out_file.write_bytes(data)
+        return {
+            "source_kind": "raw_file",
+            "files": [fname],
+            "sha256": hashlib.sha256(data).hexdigest(),
+            "spec": spec,
+        }
+
+    if spec["kind"] == "zip_url":
+        zip_url = spec["zip_url"]
+    else:
+        api_base = cfg.get("api_base", "https://api.github.com").rstrip("/")
+        zip_url = f"{api_base}/repos/{spec['owner']}/{spec['repo']}/zipball/{spec['branch']}"
+
+    data, _meta = fetch_url_bytes(zip_url, token=token, home_dir=home_dir, timeout=45)
+    sha256 = hashlib.sha256(data).hexdigest()
+    with tempfile.NamedTemporaryFile(suffix=".zip", delete=False) as tf:
+        tf.write(data)
+        tmp_zip = Path(tf.name)
+    try:
+        extracted = safe_extract_zip(
+            tmp_zip,
+            staging_dir,
+            subpath=spec.get("subpath", ""),
+            strip_top_dir=True,
+        )
+    finally:
+        tmp_zip.unlink(missing_ok=True)
+
+    return {
+        "source_kind": spec["kind"],
+        "files": extracted,
+        "sha256": sha256,
+        "spec": spec,
+    }
+
+
+def stage_package_from_zip_bytes(
+    zip_bytes: bytes,
+    staging_dir: Path,
+    *,
+    subpath: str = "",
+) -> Dict[str, Any]:
+    """Extract an uploaded local `.zip` into `staging_dir` safely."""
+    staging_dir.mkdir(parents=True, exist_ok=True)
+    sha256 = hashlib.sha256(zip_bytes).hexdigest()
+    with tempfile.NamedTemporaryFile(suffix=".zip", delete=False) as tf:
+        tf.write(zip_bytes)
+        tmp_zip = Path(tf.name)
+    try:
+        extracted = safe_extract_zip(tmp_zip, staging_dir, subpath=subpath, strip_top_dir=True)
+    finally:
+        tmp_zip.unlink(missing_ok=True)
+    return {
+        "source_kind": "local_zip",
+        "files": extracted,
+        "sha256": sha256,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Zero-Git Self-Update via GitHub Releases (with Rollback)
+# ---------------------------------------------------------------------------
+
+
+def check_github_release(
+    repo_root: Path,
+    *,
+    home_dir: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Check GitHub Releases API for a newer version; falls back gracefully offline."""
+    cfg = load_hub_config(repo_root)
+    local_version = read_repo_version(repo_root)
+    gh_repo = (cfg.get("github_repo") or "").strip()
+
+    if not gh_repo or gh_repo.startswith("OWNER/"):
+        return {
+            "configured": False,
+            "offline": False,
+            "local_version": local_version,
+            "latest_version": local_version,
+            "update_available": False,
+            "changelog": "",
+            "zipball_url": "",
+            "release_url": "",
+            "message": "GitHub repository is not configured yet (set `owner/repo` in Settings).",
+        }
+
+    api_base = cfg.get("api_base", "https://api.github.com").rstrip("/")
+    url = f"{api_base}/repos/{gh_repo}/releases/latest"
+    try:
+        raw, meta = fetch_url_bytes(
+            url,
+            token=cfg.get("github_token", ""),
+            use_etag_cache=True,
+            home_dir=home_dir,
+            timeout=15,
+        )
+        rel = json.loads(raw.decode("utf-8"))
+        tag = str(rel.get("tag_name") or rel.get("name") or local_version).lstrip("vV")
+        return {
+            "configured": True,
+            "offline": False,
+            "from_cache": meta.get("from_cache", False),
+            "github_repo": gh_repo,
+            "local_version": local_version,
+            "latest_version": tag,
+            "update_available": is_newer_version(tag, local_version),
+            "changelog": rel.get("body") or "",
+            "zipball_url": rel.get("zipball_url") or f"{api_base}/repos/{gh_repo}/zipball/{rel.get('tag_name', 'main')}",
+            "release_url": rel.get("html_url") or f"https://github.com/{gh_repo}/releases",
+            "published_at": rel.get("published_at") or "",
+        }
+    except Exception as exc:
+        return {
+            "configured": True,
+            "offline": True,
+            "github_repo": gh_repo,
+            "local_version": local_version,
+            "latest_version": local_version,
+            "update_available": False,
+            "changelog": "",
+            "zipball_url": "",
+            "release_url": "",
+            "message": f"Offline or release unavailable ({exc}). Using local state.",
+        }
+
+
+def _copy_entry(src: Path, dst: Path) -> None:
+    if src.is_dir():
+        if dst.exists():
+            shutil.rmtree(dst)
+        shutil.copytree(src, dst)
+    else:
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dst)
+
+
+def _snapshot_core(repo_root: Path, snapshot_dir: Path) -> None:
+    snapshot_dir.mkdir(parents=True, exist_ok=True)
+    for name in CORE_UPDATE_ENTRIES:
+        p = repo_root / name
+        if p.exists():
+            _copy_entry(p, snapshot_dir / name)
+    # Also snapshot official skills (preserving any custom user skills outside snapshot)
+    skills_dir = repo_root / "skills"
+    if skills_dir.exists():
+        _copy_entry(skills_dir, snapshot_dir / "skills")
+
+
+def _restore_snapshot(snapshot_dir: Path, repo_root: Path) -> None:
+    for item in snapshot_dir.iterdir():
+        _copy_entry(item, repo_root / item.name)
+
+
+def perform_self_update(
+    repo_root: Path,
+    *,
+    zipball_url: Optional[str] = None,
+    home_dir: Optional[Path] = None,
+    dry_run: bool = False,
+    _inject_failure_after_copy: bool = False,
+) -> Dict[str, Any]:
+    """
+    Download a GitHub Release zipball (Zero-Git), verify integrity, snapshot brain.db
+    + core files, apply update while preserving user config & external skills, and
+    automatically rollback on any failure.
+    """
+    repo_root = repo_root.resolve()
+    cfg = load_hub_config(repo_root)
+    old_version = read_repo_version(repo_root)
+
+    rel_info = None
+    if not zipball_url:
+        rel_info = check_github_release(repo_root, home_dir=home_dir)
+        if not rel_info.get("configured") or rel_info.get("offline"):
+            return {"ok": False, "error": rel_info.get("message", "Release unavailable"), "release": rel_info}
+        zipball_url = rel_info["zipball_url"]
+
+    if dry_run:
+        return {
+            "ok": True,
+            "dry_run": True,
+            "old_version": old_version,
+            "target_version": rel_info["latest_version"] if rel_info else "custom",
+            "zipball_url": zipball_url,
+        }
+
+    # 1. Download & verify zipball in temp directory
+    data, _meta = fetch_url_bytes(zipball_url, token=cfg.get("github_token", ""), home_dir=home_dir, timeout=60)
+    archive_sha256 = hashlib.sha256(data).hexdigest()
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+        zip_file = tmp_path / "release.zip"
+        zip_file.write_bytes(data)
+        extract_dir = tmp_path / "extracted"
+        safe_extract_zip(zip_file, extract_dir, strip_top_dir=True)
+
+        if not (extract_dir / "VERSION").exists():
+            raise ValueError("Downloaded release archive is missing VERSION file; aborting update.")
+
+        new_version = read_repo_version(extract_dir)
+
+        # 2. Create full rollback snapshot + brain.db backup under ~/.agent-brain/backups/
+        slug = timestamp_slug()
+        backups_root = get_brain_dir(home_dir) / "backups"
+        rollback_dir = backups_root / f"rollback-{old_version}-{slug}"
+        _snapshot_core(repo_root, rollback_dir)
+
+        brain_db = get_brain_dir(home_dir) / "brain.db"
+        db_backup = None
+        if brain_db.exists():
+            db_backup = backups_root / f"brain.pre-self-update-{slug}.db"
+            shutil.copy2(brain_db, db_backup)
+
+        # 3. Apply update atomically with automatic rollback on any error
+        try:
+            for name in CORE_UPDATE_ENTRIES:
+                src = extract_dir / name
+                if src.exists():
+                    _copy_entry(src, repo_root / name)
+
+            # Update official skills contained in the release WITHOUT deleting user's custom external skills
+            rel_skills = extract_dir / "skills"
+            if rel_skills.exists():
+                (repo_root / "skills").mkdir(parents=True, exist_ok=True)
+                for sk_dir in rel_skills.iterdir():
+                    if sk_dir.is_dir():
+                        _copy_entry(sk_dir, repo_root / "skills" / sk_dir.name)
+
+            if _inject_failure_after_copy:
+                raise RuntimeError("Simulated mid-update failure for rollback verification")
+
+            # Verify updated VERSION matches archive
+            if read_repo_version(repo_root) != new_version:
+                raise RuntimeError("Post-update VERSION verification mismatch.")
+
+            # Refresh Antigravity sync if previously installed
+            sync_res = update_installation(repo_root, home_dir=home_dir)
+
+            return {
+                "ok": True,
+                "old_version": old_version,
+                "new_version": new_version,
+                "archive_sha256": archive_sha256,
+                "rollback_snapshot": str(rollback_dir),
+                "db_backup": str(db_backup) if db_backup else None,
+                "antigravity_sync": sync_res,
+            }
+        except Exception as exc:
+            _restore_snapshot(rollback_dir, repo_root)
+            return {
+                "ok": False,
+                "rolled_back": True,
+                "restored_version": read_repo_version(repo_root),
+                "rollback_snapshot": str(rollback_dir),
+                "error": f"Update failed and was automatically rolled back: {exc}",
+            }
+
+
+def list_rollback_snapshots(home_dir: Optional[Path] = None) -> List[Dict[str, Any]]:
+    backups_root = get_brain_dir(home_dir) / "backups"
+    if not backups_root.exists():
+        return []
+    out: List[Dict[str, Any]] = []
+    for p in sorted(backups_root.iterdir(), reverse=True):
+        if p.is_dir() and p.name.startswith("rollback-"):
+            ver = read_repo_version(p)
+            out.append({"name": p.name, "path": str(p), "version": ver})
+    return out
+
+
+def rollback_from_snapshot(
+    repo_root: Path,
+    snapshot_name: str,
+    *,
+    home_dir: Optional[Path] = None,
+) -> Dict[str, Any]:
+    backups_root = (get_brain_dir(home_dir) / "backups").resolve()
+    snap = (backups_root / snapshot_name).resolve()
+    if not snap.is_relative_to(backups_root) or not snap.is_dir():
+        raise ValueError(f"Invalid rollback snapshot: {snapshot_name}")
+    _restore_snapshot(snap, repo_root.resolve())
+    sync_res = update_installation(repo_root.resolve(), home_dir=home_dir)
+    return {
+        "ok": True,
+        "restored_version": read_repo_version(repo_root.resolve()),
+        "snapshot": snapshot_name,
+        "antigravity_sync": sync_res,
+    }

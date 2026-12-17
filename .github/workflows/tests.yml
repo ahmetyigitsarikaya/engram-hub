@@ -1,0 +1,39 @@
+name: Tests & Frontend Build
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+jobs:
+  python-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Python dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Run unit & integration test suite
+        run: python -m unittest discover -s tests -v
+
+  frontend-build-and-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install & build Hub frontend
+        working-directory: hub/frontend
+        run: |
+          npm ci
+          npm run build
+      - name: Run frontend_auditor.py quality gate
+        run: |
+          python tools/frontend_auditor.py hub/frontend/src --fail-on-critical
+          python tools/frontend_auditor.py hub/frontend/index.html --fail-on-critical

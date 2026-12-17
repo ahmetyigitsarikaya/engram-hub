@@ -1,0 +1,64 @@
+/* AiSkillSet Semantic Theme Tokens — Quiet Chrome, Deliberate Accent */
+:root {
+  /* Light Theme (Warm Paper & Ink default) */
+  --bg-canvas: #faf9f6;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f3f1ec;
+  --bg-hover: rgba(24, 22, 19, 0.04);
+
+  --border-hairline: rgba(24, 22, 19, 0.09);
+  --border-strong: rgba(24, 22, 19, 0.18);
+
+  --text-primary: #181613;
+  --text-secondary: #57534e;
+  --text-muted: #8a847c;
+
+  /* Single Intentional Accent (override per brand) */
+  --accent-primary: #1d4ed8;
+  --accent-primary-hover: #1e40af;
+  --accent-foreground: #ffffff;
+  --accent-subtle: rgba(29, 78, 216, 0.09);
+
+  /* Semantic Status (toned to sit calmly inside palette) */
+  --status-success: #15803d;
+  --status-warning: #b45309;
+  --status-danger: #b91c1c;
+
+  /* Radii & Spacing */
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-panel: 16px;
+  --focus-ring: 0 0 0 2px var(--bg-canvas), 0 0 0 4px var(--accent-primary);
+}
+
+[data-theme="dark"] {
+  --bg-canvas: #0a0b0d;
+  --bg-surface: #111317;
+  --bg-elevated: #181b21;
+  --bg-hover: rgba(255, 255, 255, 0.05);
+
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+
+  --text-primary: #f4f5f7;
+  --text-secondary: #a0a6b1;
+  --text-muted: #6b7280;
+
+  --accent-primary: #e5e7eb;
+  --accent-primary-hover: #ffffff;
+  --accent-foreground: #0a0b0d;
+  --accent-subtle: rgba(255, 255, 255, 0.08);
+
+  --status-success: #4ade80;
+  --status-warning: #fbbf24;
+  --status-danger: #f87171;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}

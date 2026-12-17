@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AiSkillSet Store Catalog Schema",
+  "type": "object",
+  "required": ["schema_version", "updated_at", "packages", "bundles"],
+  "properties": {
+    "schema_version": { "type": "integer", "minimum": 1 },
+    "updated_at": { "type": "string" },
+    "packages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "type",
+          "version",
+          "author",
+          "description",
+          "tags",
+          "license",
+          "antigravity_compatible",
+          "trust_tier",
+          "execution_type",
+          "source"
+        ],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{1,63}$" },
+          "name": { "type": "string", "minLength": 2 },
+          "type": { "type": "string", "enum": ["skill", "tool", "mcp_server", "workflow"] },
+          "version": { "type": "string" },
+          "author": { "type": "string" },
+          "description": { "type": "string", "minLength": 10 },
+          "tags": { "type": "array", "items": { "type": "string" } },
+          "license": {
+            "type": "string",
+            "enum": ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Unlicense", "CC0-1.0", "CC-BY-4.0"]
+          },
+          "antigravity_compatible": { "type": "boolean" },
+          "trust_tier": { "type": "string", "enum": ["official", "verified_community", "community"] },
+          "execution_type": { "type": "string", "enum": ["prompt_only", "python_cli", "mcp_stdio"] },
+          "source": {
+            "type": "object",
+            "required": ["kind"],
+            "properties": {
+              "kind": { "type": "string", "enum": ["builtin", "github"] },
+              "path": { "type": "string" },
+              "repo": { "type": "string" },
+              "branch": { "type": "string" },
+              "subpath": { "type": "string" },
+              "raw_url": { "type": "string" },
+              "mcp_command": { "type": "string" },
+              "mcp_args": { "type": "array", "items": { "type": "string" } }
+            }
+          },
+          "requirements": { "type": "array", "items": { "type": "string" } },
+          "homepage": { "type": "string" }
+        }
+      }
+    },
+    "bundles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "type", "description", "package_ids", "trust_tier"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "type": { "type": "string", "const": "bundle" },
+          "description": { "type": "string" },
+          "tags": { "type": "array", "items": { "type": "string" } },
+          "package_ids": { "type": "array", "items": { "type": "string" } },
+          "trust_tier": { "type": "string", "enum": ["official", "verified_community", "community"] }
+        }
+      }
+    }
+  }
+}

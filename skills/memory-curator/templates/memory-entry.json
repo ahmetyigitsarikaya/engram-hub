@@ -1,0 +1,10 @@
+{
+  "project_name": "AcmeDashboard",
+  "title": "Matte Graphite Dark Theme Token System",
+  "category": "design_system",
+  "tags": ["dark-mode", "tokens", "css-variables", "graphite", "tasarim"],
+  "summary": "Quiet-chrome dark palette using stepped graphite surfaces (#0a0b0d -> #181b21), 8% white hairlines, and a single high-contrast accent.",
+  "content": "Avoids drop shadows on dark mode in favor of stepped surfaces and 1px hairlines. Pairs with tabular-nums for financial/telemetry dashboards.",
+  "code_snippet": ":root[data-theme='dark'] { --bg-canvas: #0a0b0d; --bg-surface: #111317; --border-hairline: rgba(255,255,255,0.08); }",
+  "source_files": ["src/styles/tokens.css"]
+}

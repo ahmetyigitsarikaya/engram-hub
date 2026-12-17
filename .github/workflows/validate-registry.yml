@@ -1,0 +1,55 @@
+name: Validate Store Registry & Security
+
+on:
+  pull_request:
+    paths:
+      - "registry/**"
+      - "skills/**"
+      - "tools/**"
+      - "workflows/**"
+      - "hub/backend/security_scanner.py"
+  push:
+    branches: ["main"]
+
+jobs:
+  validate-registry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Validate registry/catalog.json schema & licenses
+        run: |
+          python - <<'PY'
+          import json, sys
+          from pathlib import Path
+          from hub.backend.registry_service import validate_catalog
+
+          data = json.loads(Path("registry/catalog.json").read_text(encoding="utf-8"))
+          ok, errors = validate_catalog(data)
+          if not ok:
+              print("Registry validation FAILED:")
+              for e in errors:
+                  print(" -", e)
+              sys.exit(1)
+          print(f"Registry valid: {len(data['packages'])} packages, {len(data['bundles'])} bundles.")
+          PY
+      - name: Run static security scanner across all skills & workflows
+        run: |
+          python - <<'PY'
+          import sys
+          from pathlib import Path
+          from hub.backend.security_scanner import scan_package
+
+          flagged = []
+          for d in sorted(Path("skills").iterdir()):
+              if d.is_dir():
+                  rep = scan_package(d)
+                  if rep["counts"]["critical"] > 0:
+                      flagged.append((str(d), rep["findings"]))
+          if flagged:
+              print("CRITICAL security findings in skills:", flagged)
+              sys.exit(1)
+          print("All skills passed static security scan with 0 critical findings.")
+          PY
