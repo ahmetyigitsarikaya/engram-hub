@@ -31,8 +31,10 @@ jobs:
         run: |
           python -m venv /tmp/wheel-smoke
           /tmp/wheel-smoke/bin/pip install dist/*.whl
+          /tmp/wheel-smoke/bin/engram-hub --version
           /tmp/wheel-smoke/bin/engram-hub --help
           /tmp/wheel-smoke/bin/engram-hub hub --help
+          /tmp/wheel-smoke/bin/engram-hub update --help
           /tmp/wheel-smoke/bin/engram-hub profile list
 
       - name: Upload build artifacts

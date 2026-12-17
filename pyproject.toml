@@ -85,6 +85,7 @@ exclude = [
 "workflows" = "engram_hub/_bundle/workflows"
 "registry" = "engram_hub/_bundle/registry"
 "skills" = "engram_hub/_bundle/skills"
+"hub/__init__.py" = "engram_hub/_bundle/hub/__init__.py"
 "hub/backend" = "engram_hub/_bundle/hub/backend"
 "hub/frontend/dist" = "engram_hub/_bundle/hub/frontend/dist"
 

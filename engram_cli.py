@@ -34,6 +34,11 @@ def main(argv: list[str] | None = None) -> int:
     if not args_list or args_list[0] in ("-h", "--help"):
         print(__doc__.strip())
         return 0
+    if args_list[0] in ("-v", "--version"):
+        ver_file = REPO_ROOT / "VERSION"
+        ver = ver_file.read_text(encoding="utf-8").strip() if ver_file.exists() else "2.1.3"
+        print(f"engram-hub v{ver}")
+        return 0
 
     cmd, rest = args_list[0], args_list[1:]
 

@@ -4,6 +4,12 @@ All notable changes to `engram-hub` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.3] - 2026-12-17
+
+### Fixed
+- **Wheel Packaging (`hub/__init__.py`)**: Included `hub/__init__.py` in `pyproject.toml` `force-include` so `hub/` is always a regular Python package inside the wheel and `engram-hub hub` / `engram-hub update` never collide with `hub.py`.
+- **CLI Version Flag**: Added `engram-hub --version` / `-v`.
+
 ## [2.1.2] - 2026-12-17
 
 ### Fixed
