@@ -6,12 +6,15 @@ and Common File-Walking Utilities for all engram-hub v2.0.0 auditors.
 
 from __future__ import annotations
 
+import fnmatch
 import json
 import os
+import re
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Set
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
-SCHEMA_VERSION = "2.0.0"
+SCHEMA_VERSION = "2.1.0"
+_INLINE_IGNORE_RE = re.compile(r"engram-ignore(?:\s*:\s*([A-Za-z0-9_,\-\s]+))?", re.IGNORECASE)
 
 SEVERITY_ORDER = ("critical", "high", "medium", "low", "info")
 SEVERITY_WEIGHTS = {"critical": 25, "high": 12, "medium": 5, "low": 2, "info": 0}
@@ -77,6 +80,91 @@ def make_finding(
     }
 
 
+def load_project_config(target: str | Path) -> Dict[str, Any]:
+    """Load optional `.engram.json` from target directory (or parent if file)."""
+    p = Path(target).expanduser().resolve()
+    root = p if p.is_dir() else p.parent
+    cfg_path = root / ".engram.json"
+    if not cfg_path.is_file():
+        return {}
+    try:
+        data = json.loads(cfg_path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _is_inline_ignored(
+    root: Path,
+    rel_file: str,
+    line_no: int,
+    rule: str,
+    cache: Dict[str, List[str]],
+) -> bool:
+    if not rel_file:
+        return False
+    fp = root / rel_file if root.is_dir() else root
+    key = str(fp)
+    if key not in cache:
+        try:
+            cache[key] = fp.read_text(encoding="utf-8", errors="ignore").splitlines()
+        except OSError:
+            cache[key] = []
+    lines = cache[key]
+    if not lines:
+        return False
+    rule_up = rule.upper()
+    for idx in (line_no - 1, line_no - 2):
+        if 0 <= idx < len(lines):
+            m = _INLINE_IGNORE_RE.search(lines[idx])
+            if m:
+                spec = (m.group(1) or "").strip()
+                if not spec:
+                    return True
+                allowed = {tok.strip().upper() for tok in spec.split(",") if tok.strip()}
+                if rule_up in allowed or "*" in allowed:
+                    return True
+    return False
+
+
+def apply_suppressions(
+    findings: List[Dict[str, Any]],
+    target: str | Path,
+) -> Tuple[List[Dict[str, Any]], int]:
+    """Filter findings using `.engram.json` rules/paths and inline `engram-ignore` comments."""
+    if not findings:
+        return [], 0
+    root = Path(target).expanduser().resolve()
+    cfg = load_project_config(root)
+    disabled_rules = {str(r).strip().upper() for r in cfg.get("disabled_rules", []) if str(r).strip()}
+    ignore_paths = [str(g).strip().replace("\\", "/") for g in cfg.get("ignore_paths", []) if str(g).strip()]
+    min_sev = str(cfg.get("min_severity") or "").strip().lower()
+    min_idx = SEVERITY_ORDER.index(min_sev) if min_sev in SEVERITY_ORDER else len(SEVERITY_ORDER) - 1
+
+    kept: List[Dict[str, Any]] = []
+    suppressed = 0
+    line_cache: Dict[str, List[str]] = {}
+
+    for f in findings:
+        rule = str(f.get("rule") or "")
+        rel = str(f.get("file") or "").replace("\\", "/")
+        sev = str(f.get("severity") or "info").lower()
+        sev_idx = SEVERITY_ORDER.index(sev) if sev in SEVERITY_ORDER else len(SEVERITY_ORDER) - 1
+
+        if rule.upper() in disabled_rules or sev_idx > min_idx:
+            suppressed += 1
+            continue
+        if any(fnmatch.fnmatch(rel, pat) or rel.startswith(pat.rstrip("/") + "/") for pat in ignore_paths):
+            suppressed += 1
+            continue
+        if _is_inline_ignored(root, rel, int(f.get("line") or 1), rule, line_cache):
+            suppressed += 1
+            continue
+        kept.append(f)
+
+    return kept, suppressed
+
+
 def build_report(
     *,
     tool: str,
@@ -84,7 +172,12 @@ def build_report(
     findings: List[Dict[str, Any]],
     external_tools_used: Optional[List[str]] = None,
     extra: Optional[Dict[str, Any]] = None,
+    respect_suppressions: bool = True,
 ) -> Dict[str, Any]:
+    suppressed = 0
+    if respect_suppressions:
+        findings, suppressed = apply_suppressions(findings, target)
+
     summary = {s: 0 for s in SEVERITY_ORDER}
     for f in findings:
         sev = f.get("severity", "info")
@@ -100,6 +193,7 @@ def build_report(
         "target": str(Path(target).expanduser().resolve()),
         "score": score,
         "summary": summary,
+        "suppressed": suppressed,
         "external_tools_used": list(external_tools_used or []),
         "findings": findings,
     }

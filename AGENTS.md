@@ -1,5 +1,5 @@
 ---
-description: Compact global entry point and two-layer routing pointer for engram-hub v2.0.0.
+description: Compact global entry point and two-layer routing pointer for engram-hub v2.1.0.
 ---
 
 # engram-hub — Global Agent Operating Rules
@@ -7,7 +7,7 @@ description: Compact global entry point and two-layer routing pointer for engram
 Keep context lean. Never load all 38 skills at once; activate only the skills matching the active language or domain via progressive disclosure. For the complete trigger, language, and priority matrix, consult `orchestrator/ROUTING_INDEX.md`.
 
 ## 1. Non-Negotiable Core Laws
-1. **Brain First, Brain Last**: Before starting non-trivial architecture, debugging, or cross-project work, query `agent-brain` (`search_memory` / `recall_project`). After solving a reusable pattern, design token set, or non-obvious root cause, persist it via `memory-curator`.
+1. **Brain First, Brain Last**: Before starting non-trivial architecture, debugging, or cross-project work, query `agent-brain` (`search_memory` / `recall_project`). **Before final delivery** of any non-trivial feature, project, or root-cause fix, persist at least one reusable pattern, design token set, security module, or bugfix via `agent-brain/save_memory` (redacting secrets first).
 2. **Evidence Before Claims**: Never claim tests pass, builds succeed, audits are clean, or bugs are fixed without executing the fresh verification command in the current turn and inspecting its exit code and output.
 3. **Root Cause Before Fixes**: Never apply speculative patches to symptoms. Reproduce, instrument boundaries, and prove the root cause first (`debugger-rootcause`).
 4. **Anti-AI-Slop Mandate**: Reject generic purple/violet gradients, glow blobs, symmetrical 3-card clichés, emoji-decorated UI labels, and hype prose (`frontend-craft` + `humanizer-copy`).
@@ -26,8 +26,8 @@ Keep context lean. Never load all 38 skills at once; activate only the skills ma
 | **Quality, Debugging, Architecture & Docs** | `debugger-rootcause`, `qa-code-reviewer`, `testing-strategy`, `performance-optimizer`, `refactoring-clean-code`, `software-architecture-adr`, `tech-writing-docs`, `memory-curator` |
 
 ## 3. Core Ecosystem Entrypoints
-- **Unified CLI**: `python engram_cli.py` (`scan`, `audit`, `recommend`, `profile`, `brain`, `hub`, `hook`, `export-ide`, `doctor`, `update`)
+- **Unified CLI**: `python engram_cli.py` (`scan`, `audit`, `recommend`, `profile`, `blueprint`, `brain`, `hub`, `hook`, `export-ide`, `doctor`, `update`)
 - **Orchestrator & Routing**: `orchestrator/MASTER_ORCHESTRATOR.md`, `SUBAGENT_PROTOCOL.md`, `ROUTING_INDEX.md`
-- **Multi-Language Audits**: `tools/audit_runner.py` (JSON / Markdown / SARIF) + 12 specialized static auditors
-- **Persistent Memory & MCP**: `memory/memory_cli.py` & `memory/mcp_server.py` (SQLite + FTS5 + `memory_links` + `audit_runs`)
+- **Multi-Language Audits**: `tools/audit_runner.py` (JSON / Markdown / SARIF, `--changed-only` / `--diff`, `.engram.json`, `# engram-ignore`) + 12 specialized static auditors
+- **Persistent Memory & MCP**: `memory/memory_cli.py` & `memory/mcp_server.py` (SQLite + Hybrid FTS5/Semantic + `memory_links` + `audit_runs`)
 - **Profiles & Workflows**: `profiles/*.json` (9 curated profiles) & `workflows/*.md` (11 slash workflows)

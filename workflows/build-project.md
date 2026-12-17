@@ -19,18 +19,20 @@ Use this workflow when building a new application or major full-stack feature fr
 
 3. **Backend & Data Implementation**
    - Activate `skills/backend-architect/SKILL.md` and `skills/database-migrations/SKILL.md`.
+   - Activate secondary specialists when signals exist: `security-auditor` (auth/RBAC/webhooks/SSRF/uploads), `observability-sre` (logging/metrics/health), `devops-infra` (Docker/Compose/CI).
    - Build layered routes, services, repositories, typed DTOs, error envelopes, and initial migrations.
    - Document endpoints following `skills/api-docs-openapi/SKILL.md`.
 
 4. **Frontend, Copy & SEO Implementation**
    - Activate `skills/frontend-craft/SKILL.md`, `skills/humanizer-copy/SKILL.md`, `skills/ui-motion-microinteractions/SKILL.md`, and `skills/seo-growth/SKILL.md`.
+   - Activate `accessibility-a11y` for interactive apps/dashboards and `i18n-localization` when multi-language (e.g. TR/EN) support is required.
    - Implement semantic tokens, accessible components, crisp dark/light themes, real product copy, and structured metadata/JSON-LD.
    - Sync typed API client and env hygiene via `skills/fullstack-integrator/SKILL.md`.
 
 5. **Security & QA Verification Gate**
-   - Run `python tools/frontend_auditor.py <frontend_dir> --fail-on-critical`.
+   - Run `python tools/frontend_auditor.py <frontend_dir> --fail-on-critical` and `python tools/audit_runner.py . --full --fail-on high`.
    - Activate `skills/security-auditor/SKILL.md` and `skills/qa-code-reviewer/SKILL.md`.
    - Execute fresh tests, typecheck, lint, and production build commands and confirm exit code `0`.
 
-6. **Persist Reusable Knowledge**
-   - Offer or save newly created design token systems, reusable backend modules, and architectural decisions to `agent-brain` via `skills/memory-curator/SKILL.md`.
+6. **Brain Last Gate (Mandatory Closing Step)**
+   - Before final handoff, persist at least one reusable asset (design tokens, security/auth helper, or architecture decision) to `agent-brain` via `save_memory` (and `link_memories` when related) following `skills/memory-curator/SKILL.md`.

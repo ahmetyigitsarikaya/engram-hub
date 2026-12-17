@@ -44,6 +44,30 @@ export interface OverviewData {
   };
 }
 
+export interface TelemetryData {
+  total_memories: number;
+  total_links: number;
+  total_blueprints: number;
+  total_audit_runs: number;
+  average_audit_score: number | null;
+  audit_severity_totals: Record<string, number>;
+  categories: Record<string, number>;
+  top_memories: Array<{
+    id: number;
+    project_name: string;
+    title: string;
+    category: string;
+    usage_count: number;
+    updated_at: string;
+  }>;
+  recent_audits: Array<{
+    project_name: string;
+    mode: string;
+    score: number;
+    created_at: string;
+  }>;
+}
+
 export interface SecurityFinding {
   file: string;
   line: number;

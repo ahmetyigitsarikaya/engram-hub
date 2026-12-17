@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """
-Unified engram-hub v2.0.0 CLI (`engram_cli.py`).
+Unified engram-hub v2.1.0 CLI (`engram_cli.py`).
 
 Single entrypoint for all platform workflows:
   python engram_cli.py scan [path]
-  python engram_cli.py audit [path] [--quick|--full|--only ...] [--format json|markdown|sarif]
+  python engram_cli.py audit [path] [--quick|--full|--only ...|--changed-only|--diff REF] [--format json|markdown|sarif]
   python engram_cli.py recommend [path]
   python engram_cli.py profile [list|set <name>]
+  python engram_cli.py blueprint [list|export|apply]
   python engram_cli.py brain [save|search|list|recall-project|stats|...]
   python engram_cli.py hub [--port N --no-browser]
   python engram_cli.py hook [install|uninstall] [path]
@@ -44,6 +45,9 @@ def main(argv: list[str] | None = None) -> int:
     if cmd == "recommend":
         from tools.stack_recommender import main as rec_main
         return rec_main(rest)
+    if cmd == "blueprint":
+        from tools.blueprint_manager import main as bp_main
+        return bp_main(rest)
     if cmd == "brain":
         from memory.memory_cli import main as brain_main
         return brain_main(rest)

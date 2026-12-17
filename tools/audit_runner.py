@@ -116,12 +116,42 @@ def _run_optional_external_linters(root: Path, stack: List[str]) -> tuple[List[s
     return used, findings
 
 
+def get_git_changed_files(root: Path, diff_ref: Optional[str] = None) -> Optional[set[str]]:
+    """Return set of relative posix paths changed in git, or None if not a git repo."""
+    if not root.is_dir() or not shutil.which("git"):
+        return None
+    if not (root / ".git").exists():
+        return None
+    changed: set[str] = set()
+    cmds: List[List[str]] = []
+    if diff_ref:
+        cmds.append(["git", "diff", "--name-only", f"{diff_ref}...HEAD"])
+        cmds.append(["git", "diff", "--name-only", diff_ref])
+    else:
+        cmds.append(["git", "diff", "--name-only"])
+        cmds.append(["git", "diff", "--cached", "--name-only"])
+        cmds.append(["git", "ls-files", "--others", "--exclude-standard"])
+    for cmd in cmds:
+        try:
+            proc = subprocess.run(cmd, cwd=str(root), capture_output=True, text=True, timeout=15)
+            if proc.returncode == 0:
+                for ln in proc.stdout.splitlines():
+                    p = ln.strip().replace("\\", "/")
+                    if p:
+                        changed.add(p)
+        except Exception:
+            continue
+    return changed
+
+
 def run_audit(
     target: str | Path,
     *,
     mode: str = "quick",
     only: Optional[List[str]] = None,
     run_external: bool = False,
+    changed_only: bool = False,
+    diff_ref: Optional[str] = None,
     record_db_path: Optional[str | Path] = None,
 ) -> Dict[str, Any]:
     root = Path(target).expanduser().resolve()
@@ -156,25 +186,40 @@ def run_audit(
         external_used.extend(ext_names)
         all_findings.extend(ext_findings)
 
+    diff_meta: Dict[str, Any] = {}
+    if changed_only or diff_ref:
+        changed_set = get_git_changed_files(root, diff_ref=diff_ref)
+        if changed_set is not None:
+            all_findings = [
+                f for f in all_findings if str(f.get("file") or "").replace("\\", "/") in changed_set
+            ]
+            diff_meta = {
+                "diff_mode": diff_ref or "working-tree",
+                "changed_files_count": len(changed_set),
+            }
+
+    extra_meta: Dict[str, Any] = {
+        "mode": "only" if only else mode,
+        "project_name": scan.get("project_name", root.name),
+        "detected_stack": stack,
+        "auditors_run": selected,
+        "sub_scores": sub_scores,
+    }
+    extra_meta.update(diff_meta)
+
     merged = build_report(
         tool="audit_runner",
         target=root,
         findings=all_findings,
         external_tools_used=sorted(set(external_used)),
-        extra={
-            "mode": "only" if only else mode,
-            "project_name": scan.get("project_name", root.name),
-            "detected_stack": stack,
-            "auditors_run": selected,
-            "sub_scores": sub_scores,
-        },
+        extra=extra_meta,
     )
 
     if record_db_path is not None:
         try:
             from memory.brain_store import BrainStore
 
-            BrainStore(record_db_path).record_audit_run(
+            BrainStore(record_db_path or None).record_audit_run(
                 project_name=merged["project_name"],
                 target_path=merged["target"],
                 mode=merged["mode"],
@@ -195,18 +240,36 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--full", action="store_true", help="Run all applicable built-in auditors")
     p.add_argument("--only", default="", help="Comma-separated list of specific auditors to run")
     p.add_argument("--external", action="store_true", help="Also run detected local linters (ruff, go vet, cargo clippy)")
-    p.add_argument("--record", action="store_true", help="Record audit score history in brain.db")
-    p.add_argument("--db", default=None, help="Override brain.db path when using --record")
+    p.add_argument("--changed-only", action="store_true", help="Report findings only on git working-tree/staged/untracked changed files")
+    p.add_argument("--diff", dest="diff_ref", default=None, help="Report findings only on files changed since git ref (e.g. main, HEAD~1)")
+    p.add_argument("--record", action="store_true", help="Force recording audit score history in brain.db")
+    p.add_argument("--no-record", action="store_true", help="Skip automatic recording to brain.db")
+    p.add_argument("--db", default=None, help="Override brain.db path when recording")
     args = p.parse_args(argv)
 
     mode = "full" if args.full else "quick"
     only_list = [x.strip() for x in args.only.split(",") if x.strip()] or None
+
+    # Auto-record to brain.db if it already exists on disk (unless --no-record)
+    rec_db: Optional[str | Path] = None
+    if not args.no_record:
+        if args.record or args.db:
+            rec_db = args.db or ""
+        else:
+            from memory.brain_store import resolve_db_path
+
+            default_db = resolve_db_path()
+            if default_db.exists():
+                rec_db = default_db
+
     rep = run_audit(
         args.target,
         mode=mode,
         only=only_list,
         run_external=args.external,
-        record_db_path=(args.db or "") if args.record else None,
+        changed_only=args.changed_only,
+        diff_ref=args.diff_ref,
+        record_db_path=rec_db,
     )
     print(emit_report(rep, args.format))
     return 1 if should_fail(rep, args.fail_on) else 0

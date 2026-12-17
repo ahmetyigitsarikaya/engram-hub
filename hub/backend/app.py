@@ -968,6 +968,47 @@ def create_app(
             out.append({"name": f.name, "size_kb": round(f.stat().st_size / 1024, 1), "path": str(f)})
         return out
 
+    # --- Local Telemetry & Blueprints (Zero-Cloud) ---
+    @app.get("/api/telemetry", dependencies=[Depends(require_token)])
+    def api_telemetry() -> Dict[str, Any]:
+        return get_store().get_telemetry()
+
+    @app.get("/api/blueprints", dependencies=[Depends(require_token)])
+    def api_list_blueprints() -> Dict[str, Any]:
+        from tools.blueprint_manager import list_blueprints
+
+        return {"blueprints": list_blueprints(db_path=get_store().db_path)}
+
+    @app.post("/api/blueprints/export", dependencies=[Depends(require_token)])
+    def api_export_blueprint(payload: Dict[str, Any]) -> Dict[str, Any]:
+        from tools.blueprint_manager import export_blueprint
+
+        try:
+            return export_blueprint(
+                project_name=str(payload.get("project_name") or "").strip(),
+                target_dir=str(payload.get("target_dir") or "."),
+                files=payload.get("files") or None,
+                title=payload.get("title") or None,
+                db_path=get_store().db_path,
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail={"code": "BLUEPRINT_EXPORT_FAILED", "message": str(exc)})
+
+    @app.post("/api/blueprints/apply", dependencies=[Depends(require_token)])
+    def api_apply_blueprint(payload: Dict[str, Any]) -> Dict[str, Any]:
+        from tools.blueprint_manager import apply_blueprint
+
+        try:
+            return apply_blueprint(
+                memory_id=int(payload["memory_id"]),
+                dest_dir=str(payload.get("dest_dir") or "."),
+                db_path=get_store().db_path,
+                dry_run=bool(payload.get("dry_run", False)),
+                overwrite=bool(payload.get("overwrite", False)),
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail={"code": "BLUEPRINT_APPLY_FAILED", "message": str(exc)})
+
     # --- Settings & Community PR Packager ---
     @app.get("/api/config", dependencies=[Depends(require_token)])
     def api_get_config() -> Dict[str, Any]:

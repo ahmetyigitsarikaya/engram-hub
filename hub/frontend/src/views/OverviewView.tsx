@@ -1,13 +1,16 @@
+import { useEffect, useState } from "react";
 import {
   Activity,
   ArrowUpRight,
+  BarChart3,
   CheckCircle2,
   DownloadCloud,
   RefreshCw,
   ShieldCheck,
   XCircle,
 } from "lucide-react";
-import type { DoctorReport, NavSection, OverviewData, ReleaseInfo } from "../types";
+import { apiFetch } from "../api";
+import type { DoctorReport, NavSection, OverviewData, ReleaseInfo, TelemetryData } from "../types";
 
 interface Props {
   overview: OverviewData | null;
@@ -32,6 +35,11 @@ export function OverviewView({
 }: Props) {
   const counts = overview?.counts;
   const connected = overview?.antigravity_installed ?? false;
+  const [telemetry, setTelemetry] = useState<TelemetryData | null>(null);
+
+  useEffect(() => {
+    apiFetch<TelemetryData>("/api/telemetry").then(setTelemetry).catch(() => {});
+  }, [overview?.counts.memories]);
 
   return (
     <div className="space-y-6">
@@ -215,6 +223,78 @@ export function OverviewView({
           </div>
         </div>
       </div>
+
+      {/* Local Quality & Memory Telemetry (Zero-Cloud) */}
+      {telemetry && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <div className="rounded-xl border border-white/[0.08] bg-[#101216] p-5 lg:col-span-7">
+            <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
+              <div className="flex items-center gap-2">
+                <BarChart3 className="h-4 w-4 text-[#9CA3AF]" strokeWidth={1.5} />
+                <h2 className="text-sm font-medium text-[#F4F5F7]">En Çok Kullanılan Hafıza Kayıtları</h2>
+              </div>
+              <span className="font-mono text-xs text-[#6B7280] tabular-nums">
+                {telemetry.total_blueprints} blueprint
+              </span>
+            </div>
+            {telemetry.top_memories.length === 0 ? (
+              <p className="py-6 text-xs text-[#6B7280]">Henüz kayıtlı hafıza yok.</p>
+            ) : (
+              <div className="mt-2 divide-y divide-white/[0.06]">
+                {telemetry.top_memories.slice(0, 5).map((m) => (
+                  <div key={m.id} className="flex items-center justify-between gap-3 py-2 text-xs">
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-[#F4F5F7]">{m.title}</p>
+                      <p className="font-mono text-[11px] text-[#6B7280]">
+                        {m.project_name} · {m.category}
+                      </p>
+                    </div>
+                    <span className="shrink-0 rounded border border-white/[0.08] bg-[#0B0C0F] px-2 py-0.5 font-mono text-[11px] text-[#9CA3AF] tabular-nums">
+                      {m.usage_count}x
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-xl border border-white/[0.08] bg-[#101216] p-5 lg:col-span-5 space-y-3">
+            <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
+              <h2 className="text-sm font-medium text-[#F4F5F7]">Denetim Telemetrisi</h2>
+              <button
+                type="button"
+                onClick={() => onNavigate("audit")}
+                className="text-xs text-[#38BDF8] hover:underline"
+              >
+                Audit Center
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-3 font-mono tabular-nums">
+              <div className="rounded-lg border border-white/[0.06] bg-[#0B0C0F] p-3">
+                <p className="text-[11px] text-[#6B7280]">Ortalama Skor</p>
+                <p className="mt-1 text-xl text-[#F4F5F7]">
+                  {telemetry.average_audit_score !== null ? `${telemetry.average_audit_score}/100` : "--"}
+                </p>
+              </div>
+              <div className="rounded-lg border border-white/[0.06] bg-[#0B0C0F] p-3">
+                <p className="text-[11px] text-[#6B7280]">Toplam Denetim</p>
+                <p className="mt-1 text-xl text-[#F4F5F7]">{telemetry.total_audit_runs}</p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2 pt-1 font-mono text-[11px] tabular-nums">
+              <span className="rounded border border-[#EF4444]/30 bg-[#EF4444]/10 px-2 py-0.5 text-[#F87171]">
+                critical: {telemetry.audit_severity_totals.critical ?? 0}
+              </span>
+              <span className="rounded border border-[#F59E0B]/30 bg-[#F59E0B]/10 px-2 py-0.5 text-[#FBBF24]">
+                high: {telemetry.audit_severity_totals.high ?? 0}
+              </span>
+              <span className="rounded border border-white/[0.1] bg-[#171A20] px-2 py-0.5 text-[#D1D5DB]">
+                medium: {telemetry.audit_severity_totals.medium ?? 0}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

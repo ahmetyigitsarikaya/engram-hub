@@ -446,6 +446,7 @@ def check_github_release(
         return {
             "configured": True,
             "offline": False,
+            "source": "release",
             "from_cache": meta.get("from_cache", False),
             "github_repo": gh_repo,
             "local_version": local_version,
@@ -455,6 +456,54 @@ def check_github_release(
             "zipball_url": rel.get("zipball_url") or f"{api_base}/repos/{gh_repo}/zipball/{rel.get('tag_name', 'main')}",
             "release_url": rel.get("html_url") or f"https://github.com/{gh_repo}/releases",
             "published_at": rel.get("published_at") or "",
+        }
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            # Fallback to GitHub Tags API when tags exist without a published Release object
+            tags_url = f"{api_base}/repos/{gh_repo}/tags?per_page=10"
+            try:
+                t_raw, t_meta = fetch_url_bytes(
+                    tags_url,
+                    token=cfg.get("github_token", ""),
+                    use_etag_cache=True,
+                    home_dir=home_dir,
+                    timeout=15,
+                )
+                tags = json.loads(t_raw.decode("utf-8"))
+                if isinstance(tags, list) and tags:
+                    best = max(
+                        tags,
+                        key=lambda item: parse_version_tuple(str(item.get("name") or "0.0.0")),
+                    )
+                    tag_raw = str(best.get("name") or local_version)
+                    tag = tag_raw.lstrip("vV")
+                    return {
+                        "configured": True,
+                        "offline": False,
+                        "source": "tag",
+                        "from_cache": t_meta.get("from_cache", False),
+                        "github_repo": gh_repo,
+                        "local_version": local_version,
+                        "latest_version": tag,
+                        "update_available": is_newer_version(tag, local_version),
+                        "changelog": f"Detected from git tag `{tag_raw}` (no GitHub Release notes published yet).",
+                        "zipball_url": best.get("zipball_url") or f"{api_base}/repos/{gh_repo}/zipball/{tag_raw}",
+                        "release_url": f"https://github.com/{gh_repo}/releases/tag/{tag_raw}",
+                        "published_at": "",
+                    }
+            except Exception:
+                pass
+        return {
+            "configured": True,
+            "offline": True,
+            "github_repo": gh_repo,
+            "local_version": local_version,
+            "latest_version": local_version,
+            "update_available": False,
+            "changelog": "",
+            "zipball_url": "",
+            "release_url": "",
+            "message": f"Offline or release unavailable ({exc}). Using local state.",
         }
     except Exception as exc:
         return {

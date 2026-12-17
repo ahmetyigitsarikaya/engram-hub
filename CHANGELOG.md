@@ -4,6 +4,18 @@ All notable changes to `engram-hub` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-12-17
+
+### Added
+- **Git Diff Audit Mode (`--changed-only` / `--diff <ref>`)**: `tools/audit_runner.py` now scopes findings to working-tree or branch-diff files for sub-second PR and pre-commit checks.
+- **Inline Suppressions & Project Config**: Centralized `# engram-ignore[: RULE_ID]` comment suppression and `.engram.json` (`disabled_rules`, `ignore_paths`, `min_severity`) support across all auditors in `tools/audit_schema.py`.
+- **Automatic Audit History Recording**: CLI `tools/audit_runner.py` automatically logs runs into `brain.db` (`audit_runs`) when present (opt-out via `--no-record`) so terminal audits appear in the Hub trend chart.
+- **Zero-Cloud Hybrid Semantic Search**: `memory/brain_store.py` combines SQLite FTS5 BM25 with bilingual (TR/EN) conceptual clusters and character n-gram cosine similarity (`match_type: "fts" | "semantic"`).
+- **Project Blueprint Manager (`tools/blueprint_manager.py`)**: Export secret-redacted reusable project files into `brain.db` Blueprints and apply them cleanly to new projects via `engram_cli.py blueprint` or Hub API (`/api/blueprints/*`).
+- **Local Quality & Memory Telemetry**: Zero-cloud `GET /api/telemetry` endpoint and Overview dashboard cards showing average audit score, severity totals, blueprint count, and most-recalled memories.
+- **GitHub `/releases/latest` -> `/tags` Fallback**: `hub/backend/github_engine.py` automatically falls back to `/repos/{owner}/{repo}/tags` when a repo has SemVer tags without a published Release object.
+- **Stronger Brain Last & Secondary Skill Routing**: Updated `AGENTS.md` and `workflows/build-project.md` with an explicit closing Brain Last gate and contextual secondary skill routing (`security-auditor`, `i18n-localization`, `accessibility-a11y`, `devops-infra`, `observability-sre`).
+
 ## [2.0.0] - 2026-12-17
 
 ### Added

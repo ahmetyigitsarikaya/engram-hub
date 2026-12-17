@@ -14,15 +14,73 @@ Features:
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import sqlite3
 import unicodedata
+from collections import Counter
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any, Dict, Iterable, Iterator, List, Optional, Sequence, Tuple, Union
+
+# Bilingual (TR/EN) conceptual synonym clusters for zero-cloud hybrid semantic search
+CONCEPT_CLUSTERS: Tuple[Tuple[str, ...], ...] = (
+    ("oturum", "session", "auth", "authentication", "login", "cookie", "httponly", "csrf", "jwt", "rbac", "yetki", "giris", "kimlik"),
+    ("guvenlik", "security", "ssrf", "hmac", "xss", "sqli", "injection", "sanitize", "secret", "sifre", "hash", "pbkdf2", "argon2", "firewall"),
+    ("tasarim", "design", "token", "tokens", "theme", "tema", "dark", "light", "koyu", "acik", "css", "tailwind", "arayuz", "ui", "tipografi", "contrast"),
+    ("veritabani", "database", "sql", "sqlite", "postgres", "postgresql", "migration", "migrasyon", "schema", "sema", "index", "indeks", "fts5", "wal"),
+    ("performans", "performance", "latency", "gecikme", "cache", "onbellek", "bundle", "memory", "bellek", "hiz", "optimizasyon", "n+1", "p95"),
+    ("canli", "realtime", "sse", "websocket", "stream", "akis", "event", "olay", "webhook", "replay", "bildirim", "alert"),
+    ("test", "testing", "pytest", "vitest", "unittest", "mock", "fixture", "regression", "regresyon", "coverage", "dogrulama"),
+    ("altyapi", "infra", "docker", "dockerfile", "compose", "nginx", "caddy", "systemd", "deploy", "dagitim", "ci", "sunucu", "linux"),
+    ("izleme", "observability", "logging", "log", "metrics", "metrik", "prometheus", "slo", "sla", "health", "readiness", "trace", "runbook", "incident"),
+    ("ceviri", "i18n", "localization", "dil", "locale", "turkce", "ingilizce", "plural", "rtl", "erisilebilirlik", "a11y", "wcag", "klavye", "aria"),
+)
+
+_TOKEN_TO_CONCEPTS: Dict[str, List[str]] = {}
+for _idx, _cluster in enumerate(CONCEPT_CLUSTERS):
+    _cid = f"__concept_{_idx}__"
+    for _word in _cluster:
+        _TOKEN_TO_CONCEPTS.setdefault(_word, []).append(_cid)
+
+
+def _semantic_vector(norm_text: str) -> Counter:
+    """Build a lightweight zero-cloud hybrid vector (words + concept clusters + char 3-grams)."""
+    vec: Counter = Counter()
+    words = [w for w in norm_text.split() if len(w) >= 2]
+    for w in words:
+        vec[f"w:{w}"] += 1.0
+        for cid in _TOKEN_TO_CONCEPTS.get(w, ()):
+            vec[cid] += 2.2
+        if len(w) >= 5:
+            stem = w[:5]
+            for kw, cids in _TOKEN_TO_CONCEPTS.items():
+                if kw.startswith(stem) or (len(kw) >= 5 and w.startswith(kw[:5])):
+                    for cid in cids:
+                        vec[cid] += 1.6
+        if len(w) >= 4:
+            for i in range(len(w) - 2):
+                vec[f"g:{w[i:i+3]}"] += 0.35
+    return vec
+
+
+def _cosine_similarity(v1: Counter, v2: Counter) -> float:
+    if not v1 or not v2:
+        return 0.0
+    if len(v1) > len(v2):
+        v1, v2 = v2, v1
+    dot = sum(val * v2[k] for k, val in v1.items() if k in v2)
+    if dot <= 0.0:
+        return 0.0
+    n1 = math.sqrt(sum(v * v for v in v1.values()))
+    n2 = math.sqrt(sum(v * v for v in v2.values()))
+    if n1 == 0.0 or n2 == 0.0:
+        return 0.0
+    return dot / (n1 * n2)
+
 
 VALID_CATEGORIES = (
     "frontend_pattern",
@@ -676,7 +734,8 @@ class BrainStore:
                 if len(hits) >= limit:
                     break
 
-            # Substring fallback for partial matches inside compound tokens (e.g. "bar" in "navbar")
+            # Substring + zero-cloud semantic fallback (TR/EN concepts + char n-gram cosine)
+            q_vec = _semantic_vector(norm_q) if norm_q else Counter()
             if len(hits) < limit and norm_q:
                 proj_like = f"%{norm_proj}%" if norm_proj else None
                 fallback_sql = (
@@ -696,6 +755,20 @@ class BrainStore:
                         seen_ids.add(mid)
                         hits.append((10.0, row))
 
+                # Zero-cloud semantic fallback when direct FTS/substring found no matches
+                if not hits:
+                    for row in conn.execute(fallback_sql, fallback_params).fetchall():
+                        mid = int(row["id"])
+                        if mid in seen_ids:
+                            continue
+                        haystack = normalize_text(
+                            f"{row['project_name']} {row['title']} {row['tags']} {row['summary']} {row['content']} {row['code_snippet']}"
+                        )
+                        sim = _cosine_similarity(q_vec, _semantic_vector(haystack))
+                        if sim >= 0.14:
+                            seen_ids.add(mid)
+                            hits.append((20.0 - min(sim, 1.0) * 8.0, row))
+
             hits.sort(key=lambda pair: pair[0])
             out: List[Dict[str, Any]] = []
             for score, row in hits:
@@ -705,6 +778,7 @@ class BrainStore:
                 ):
                     continue
                 item["relevance_score"] = round(-score, 4)
+                item["match_type"] = "semantic" if score >= 12.0 else "fts"
                 out.append(item)
                 if len(out) >= limit:
                     break
@@ -845,6 +919,67 @@ class BrainStore:
                 "created_at": r["created_at"],
             })
         return out
+
+    def get_telemetry(self) -> Dict[str, Any]:
+        """Return purely local quality & memory telemetry aggregated from brain.db."""
+        with self._connect() as conn:
+            total_mem = int(conn.execute("SELECT COUNT(*) FROM memories").fetchone()[0])
+            total_links = int(conn.execute("SELECT COUNT(*) FROM memory_links").fetchone()[0])
+            total_audits = int(conn.execute("SELECT COUNT(*) FROM audit_runs").fetchone()[0])
+            cat_rows = conn.execute(
+                "SELECT category, COUNT(*) AS c FROM memories GROUP BY category ORDER BY c DESC"
+            ).fetchall()
+            top_mem_rows = conn.execute(
+                "SELECT id, project_name, title, category, usage_count, updated_at "
+                "FROM memories ORDER BY usage_count DESC, updated_at DESC LIMIT 8"
+            ).fetchall()
+            bp_count = int(
+                conn.execute("SELECT COUNT(*) FROM memories WHERE LOWER(tags) LIKE '%\"blueprint\"%'").fetchone()[0]
+            )
+            audit_rows = conn.execute(
+                "SELECT project_name, mode, score, summary_json, created_at "
+                "FROM audit_runs ORDER BY id DESC LIMIT 20"
+            ).fetchall()
+
+        severity_totals = {"critical": 0, "high": 0, "medium": 0, "low": 0, "info": 0}
+        recent_scores: List[Dict[str, Any]] = []
+        for r in audit_rows:
+            summ = json.loads(r["summary_json"] or "{}")
+            for k in severity_totals:
+                severity_totals[k] += int(summ.get(k, 0))
+            recent_scores.append({
+                "project_name": r["project_name"],
+                "mode": r["mode"],
+                "score": int(r["score"]),
+                "created_at": r["created_at"],
+            })
+
+        avg_score = (
+            round(sum(x["score"] for x in recent_scores) / len(recent_scores), 1)
+            if recent_scores
+            else None
+        )
+        return {
+            "total_memories": total_mem,
+            "total_links": total_links,
+            "total_blueprints": bp_count,
+            "total_audit_runs": total_audits,
+            "average_audit_score": avg_score,
+            "audit_severity_totals": severity_totals,
+            "categories": {r["category"]: int(r["c"]) for r in cat_rows},
+            "top_memories": [
+                {
+                    "id": int(r["id"]),
+                    "project_name": r["project_name"],
+                    "title": r["title"],
+                    "category": r["category"],
+                    "usage_count": int(r["usage_count"]),
+                    "updated_at": r["updated_at"],
+                }
+                for r in top_mem_rows
+            ],
+            "recent_audits": list(reversed(recent_scores)),
+        }
 
     def export_json(self, output_path: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
         with self._connect() as conn:
