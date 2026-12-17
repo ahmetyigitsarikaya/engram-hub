@@ -11,12 +11,20 @@ on:
   push:
     branches: ["main"]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate-registry:
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.11"
       - name: Validate registry/catalog.json schema & licenses
@@ -48,8 +56,11 @@ jobs:
                   rep = scan_package(d)
                   if rep["counts"]["critical"] > 0:
                       flagged.append((str(d), rep["findings"]))
+          wf_rep = scan_package(Path("workflows"))
+          if wf_rep["counts"]["critical"] > 0:
+              flagged.append(("workflows", wf_rep["findings"]))
           if flagged:
-              print("CRITICAL security findings in skills:", flagged)
+              print("CRITICAL security findings:", flagged)
               sys.exit(1)
-          print("All skills passed static security scan with 0 critical findings.")
+          print("All skills and workflows passed static security scan with 0 critical findings.")
           PY

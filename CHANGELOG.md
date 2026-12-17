@@ -4,6 +4,15 @@ All notable changes to `engram-hub` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.1] - 2026-12-17
+
+### Added
+- **Release Attestation & SBOM (`PACK-01`, `tools/release_attestation.py`)**: Generates and verifies `SHA256SUMS.txt` and CycloneDX `sbom.json` for every wheel/sdist release build in CI.
+- **Pinned GitHub Actions (`CI-06`)**: All third-party GitHub Actions across `tests.yml`, `validate-registry.yml`, and `publish-pypi.yml` are pinned to verified 40-character commit SHAs with least-privilege `permissions`, `timeout-minutes`, and `concurrency`.
+- **Modular Core Architecture (`ARCH-01`)**: Extracted `memory/semantic_search.py` (with `FALLBACK_SCAN_CAP = 500` for `DATA-04`) and `hub/backend/routes_platform.py`.
+- **Memory Quality & Scale Benchmark (`DATA-04`, `DATA-06`, `tools/bench_memory.py`)**: Bilingual TR/EN golden evaluation (`Recall@5 = 1.00`, `MRR = 1.00`) and 1,000-record scale latency benchmark (`p50 = 2.79 ms`, `p95 = 15.38 ms`).
+- **MCP Compatibility Contract & Conformance Suite (`MCP-01`, `docs/MCP_COMPATIBILITY.md`, `tests/test_mcp_conformance_and_eval.py`)** and full **[Verification Report](docs/VERIFICATION_REPORT.md)** (46/46 tests passing).
+
 ## [2.2.0] - 2026-12-17
 
 ### Security (M0 — Hardened Install & Transport Trust Chain)
