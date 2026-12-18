@@ -1,4 +1,59 @@
-export type NavSection = "overview" | "audit" | "store" | "skills" | "studio" | "brain" | "settings";
+export type NavSection = "overview" | "audit" | "store" | "skills" | "studio" | "brain" | "cloud" | "settings";
+
+export interface HubCloudSpace {
+  id: string;
+  kind: "personal" | "team" | "company" | "policy";
+  slug: string;
+  name: string;
+  memory_count: number;
+  link_count: number;
+  permission?: string;
+}
+
+export interface HubCloudStatus {
+  connected: boolean;
+  mode_choice: "unselected" | "local_only" | "cloud_connected";
+  cloud_url: string;
+  account_email: string;
+  local_counts: {
+    total_local_memories: number;
+    total_local_links: number;
+    synced_memories: number;
+    pending_memories: number;
+    quota_paused_memories: number;
+  };
+  remote: {
+    reachable: boolean;
+    offline_message?: string;
+    user?: {
+      id: number;
+      email: string;
+      display_name: string;
+      role: string;
+      personal_space_id: string;
+    };
+    entitlements?: {
+      plan?: {
+        slug: string;
+        name: string;
+      } | null;
+      entitlements: Record<string, number | boolean | string>;
+      usage?: {
+        memories_used: number;
+        links_used: number;
+        devices_used: number;
+      };
+      override_note?: string;
+    };
+    spaces?: HubCloudSpace[];
+    roaming?: {
+      active_profile: string;
+      installed_packages: Array<{ id?: string; name?: string; version?: string }>;
+      disabled_skills: string[];
+      revision: number;
+    };
+  } | null;
+}
 
 export interface ActivityItem {
   id: string;

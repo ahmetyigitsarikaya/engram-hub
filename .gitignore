@@ -1,5 +1,6 @@
-# Third-party reference staging, Store-installed community skills & local IDE exports
+# Third-party reference staging, private Morbi cloud portal, Store skills & local IDE exports
 third_party/
+morbi/
 skills/community-*/
 .claude/
 .cursor/

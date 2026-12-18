@@ -29,6 +29,7 @@ if str(REPO_ROOT_DEFAULT) not in sys.path:
 from hub.backend.hub_deps import require_hub_token, resolve_brain_db
 from hub.backend.registry_service import StagingManager
 from hub.backend.routes_brain import router as brain_router
+from hub.backend.routes_cloud import router as cloud_router
 from hub.backend.routes_platform import register_platform_routes
 from hub.backend.routes_store import router as store_router
 from hub.backend.routes_system import _mask_mcp_servers, router as system_router
@@ -153,6 +154,7 @@ def create_app(
     app.include_router(system_router)
     app.include_router(store_router)
     app.include_router(brain_router)
+    app.include_router(cloud_router)
 
     def _get_store_for_platform() -> BrainStore:
         return BrainStore(resolve_brain_db(home_dir))

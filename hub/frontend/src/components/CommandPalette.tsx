@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Activity, BookOpen, Brain, RefreshCw, Search, Settings, Store, Terminal, X } from "lucide-react";
+import { Activity, BookOpen, Brain, Cloud, RefreshCw, Search, Settings, Store, Terminal, X } from "lucide-react";
+import { useI18n } from "../i18n/I18nContext";
 import type { NavSection, SkillSummary } from "../types";
 
 interface Props {
@@ -21,6 +22,7 @@ interface PaletteCommand {
 }
 
 export function CommandPalette({ open, onClose, skills, onNavigate, onRunDoctor, onRunSync }: Props) {
+  const { t, locale } = useI18n();
   const [query, setQuery] = useState("");
   const [cursor, setCursor] = useState(0);
   const triggerRef = useRef<HTMLElement | null>(null);
@@ -51,35 +53,45 @@ export function CommandPalette({ open, onClose, skills, onNavigate, onRunDoctor,
   }, [open]);
 
   const commands = useMemo<PaletteCommand[]>(() => {
+    const groupNav = t("palette.groupNav");
+    const groupQuick = t("palette.groupQuick");
+    const groupSkills = t("palette.groupSkills");
     const base: PaletteCommand[] = [
-      { id: "nav-overview", label: "Genel Bakış & Doctor", hint: "Dashboard", group: "Gezinme", icon: Activity, action: () => onNavigate("overview") },
-      { id: "nav-audit", label: "Audit Center & Profiller", hint: "SARIF / Hook", group: "Gezinme", icon: Activity, action: () => onNavigate("audit") },
-      { id: "nav-store", label: "Store — Skill, Tool & MCP Mağazası", hint: "Paket kur", group: "Gezinme", icon: Store, action: () => onNavigate("store") },
-      { id: "nav-skills", label: "Kurulu Skill & Workflow Yöneticisi", hint: "Editör", group: "Gezinme", icon: BookOpen, action: () => onNavigate("skills") },
-      { id: "nav-studio", label: "Tools & MCP Studio Playground", hint: "Test et", group: "Gezinme", icon: Terminal, action: () => onNavigate("studio") },
-      { id: "nav-brain", label: "Brain Hafıza Gezgini & Grafik", hint: "FTS5 ara", group: "Gezinme", icon: Brain, action: () => onNavigate("brain") },
-      { id: "nav-settings", label: "Güncelleme, Paketleyici & Ayarlar", hint: "GitHub", group: "Gezinme", icon: Settings, action: () => onNavigate("settings") },
-      { id: "act-sync", label: "Antigravity ile Senkronize Et", hint: "Anlık sync", group: "Hızlı Aksiyon", icon: RefreshCw, action: onRunSync },
-      { id: "act-doctor", label: "Sistem Sağlığını Test Et (Doctor)", hint: "MCP + JSON", group: "Hızlı Aksiyon", icon: Activity, action: onRunDoctor },
+      { id: "nav-overview", label: t("palette.overview"), hint: "Dashboard", group: groupNav, icon: Activity, action: () => onNavigate("overview") },
+      { id: "nav-audit", label: t("palette.audit"), hint: "SARIF / Hook", group: groupNav, icon: Activity, action: () => onNavigate("audit") },
+      { id: "nav-store", label: t("palette.store"), hint: "Store", group: groupNav, icon: Store, action: () => onNavigate("store") },
+      { id: "nav-skills", label: t("palette.skills"), hint: "Skills", group: groupNav, icon: BookOpen, action: () => onNavigate("skills") },
+      { id: "nav-studio", label: t("palette.studio"), hint: "MCP", group: groupNav, icon: Terminal, action: () => onNavigate("studio") },
+      { id: "nav-brain", label: t("palette.brain"), hint: "FTS5", group: groupNav, icon: Brain, action: () => onNavigate("brain") },
+      { id: "nav-cloud", label: t("palette.cloud"), hint: "Cloud / Local", group: groupNav, icon: Cloud, action: () => onNavigate("cloud") },
+      { id: "nav-settings", label: t("palette.settings"), hint: "GitHub", group: groupNav, icon: Settings, action: () => onNavigate("settings") },
+      { id: "act-sync", label: t("palette.sync"), hint: "Sync", group: groupQuick, icon: RefreshCw, action: onRunSync },
+      { id: "act-doctor", label: t("palette.doctor"), hint: "MCP + JSON", group: groupQuick, icon: Activity, action: onRunDoctor },
     ];
     const skillCmds: PaletteCommand[] = skills.map((sk) => ({
       id: `sk-${sk.id}`,
-      label: `Skill aç: ${sk.id}`,
-      hint: sk.enabled ? "Aktif" : "Pasif",
-      group: "Kurulu Skill'ler",
+      label: t("palette.openSkill", { id: sk.id }),
+      hint: sk.enabled ? t("palette.hintActive") : t("palette.hintPassive"),
+      group: groupSkills,
       icon: BookOpen,
       action: () => onNavigate("skills", sk.id),
     }));
     return [...base, ...skillCmds];
-  }, [skills, onNavigate, onRunDoctor, onRunSync]);
+  }, [skills, onNavigate, onRunDoctor, onRunSync, t]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const tag = locale === "tr" ? "tr-TR" : "en-US";
+    const q = query.trim().toLocaleLowerCase(tag);
     if (!q) return commands.slice(0, 12);
     return commands
-      .filter((c) => c.label.toLowerCase().includes(q) || c.group.toLowerCase().includes(q) || c.hint.toLowerCase().includes(q))
+      .filter(
+        (c) =>
+          c.label.toLocaleLowerCase(tag).includes(q) ||
+          c.group.toLocaleLowerCase(tag).includes(q) ||
+          c.hint.toLocaleLowerCase(tag).includes(q),
+      )
       .slice(0, 14);
-  }, [commands, query]);
+  }, [commands, query, locale]);
 
   useEffect(() => {
     setCursor(0);

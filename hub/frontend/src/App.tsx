@@ -4,6 +4,8 @@ import {
   BookOpen,
   Brain,
   CheckCircle2,
+  Cloud,
+  HardDrive,
   Loader2,
   Menu,
   Search,
@@ -15,9 +17,13 @@ import {
   XCircle,
 } from "lucide-react";
 import { apiFetch } from "./api";
+import { CloudOnboardingModal } from "./components/CloudOnboardingModal";
 import { CommandPalette } from "./components/CommandPalette";
+import { useI18n } from "./i18n/I18nContext";
+import { LanguageSwitcher } from "./i18n/LanguageSwitcher";
 import { AuditCenterView } from "./views/AuditCenterView";
 import { BrainView } from "./views/BrainView";
+import { CloudAccountView } from "./views/CloudAccountView";
 import { OverviewView } from "./views/OverviewView";
 import { SettingsView } from "./views/SettingsView";
 import { SkillsView } from "./views/SkillsView";
@@ -27,6 +33,7 @@ import type {
   ActivityItem,
   CatalogResponse,
   DoctorReport,
+  HubCloudStatus,
   NavSection,
   OverviewData,
   ReleaseInfo,
@@ -34,17 +41,19 @@ import type {
   WorkflowItem,
 } from "./types";
 
-const NAV_ITEMS: Array<{ id: NavSection; label: string; icon: typeof Activity }> = [
-  { id: "overview", label: "Genel Bakış", icon: Activity },
-  { id: "audit", label: "Audit & Profiller", icon: ShieldCheck },
-  { id: "store", label: "Store", icon: Store },
-  { id: "skills", label: "Skill & Workflow", icon: BookOpen },
-  { id: "studio", label: "Tools & MCP Studio", icon: Terminal },
-  { id: "brain", label: "Brain Hafıza", icon: Brain },
-  { id: "settings", label: "Güncelleme & Ayarlar", icon: Settings },
+const NAV_ITEMS: Array<{ id: NavSection; labelKey: Parameters<ReturnType<typeof useI18n>["t"]>[0]; icon: typeof Activity }> = [
+  { id: "overview", labelKey: "nav.overview", icon: Activity },
+  { id: "audit", labelKey: "nav.audit", icon: ShieldCheck },
+  { id: "store", labelKey: "nav.store", icon: Store },
+  { id: "skills", labelKey: "nav.skills", icon: BookOpen },
+  { id: "studio", labelKey: "nav.studio", icon: Terminal },
+  { id: "brain", labelKey: "nav.brain", icon: Brain },
+  { id: "cloud", labelKey: "nav.cloud", icon: Cloud },
+  { id: "settings", labelKey: "nav.settings", icon: Settings },
 ];
 
 export default function App() {
+  const { t } = useI18n();
   const [section, setSection] = useState<NavSection>("overview");
   const [sectionPayload, setSectionPayload] = useState<string | undefined>(undefined);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -58,6 +67,8 @@ export default function App() {
   const [catalog, setCatalog] = useState<CatalogResponse | null>(null);
   const [skills, setSkills] = useState<SkillSummary[]>([]);
   const [workflows, setWorkflows] = useState<WorkflowItem[]>([]);
+  const [cloudStatus, setCloudStatus] = useState<HubCloudStatus | null>(null);
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [activities, setActivities] = useState<ActivityItem[]>([]);
 
@@ -68,34 +79,41 @@ export default function App() {
     try {
       const detail = await fn();
       setActivities((prev) =>
-        prev.map((a) => (a.id === id ? { ...a, status: "success", detail: detail || "Tamamlandı." } : a)),
+        prev.map((a) => (a.id === id ? { ...a, status: "success", detail: detail || t("common.completed") } : a)),
       );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "İşlem başarısız";
+      const msg = err instanceof Error ? err.message : t("common.actionFailed");
       setActivities((prev) => prev.map((a) => (a.id === id ? { ...a, status: "error", detail: msg } : a)));
     }
-  }, []);
+  }, [t]);
 
   const refreshCore = useCallback(async () => {
     try {
-      const [ov, cat, sk, wf] = await Promise.all([
+      const [ov, cat, sk, wf, cl] = await Promise.all([
         apiFetch<OverviewData>("/api/overview"),
         apiFetch<CatalogResponse>("/api/store/catalog"),
         apiFetch<SkillSummary[]>("/api/skills"),
         apiFetch<WorkflowItem[]>("/api/workflows"),
+        apiFetch<HubCloudStatus>("/api/cloud/status").catch(() => null),
       ]);
       setOverview(ov);
       setCatalog(cat);
       setSkills(sk);
       setWorkflows(wf);
+      if (cl) {
+        setCloudStatus(cl);
+        if (cl.mode_choice === "unselected" && !cl.connected) {
+          setOnboardingOpen(true);
+        }
+      }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Sunucuya bağlanılamadı";
+      const msg = err instanceof Error ? err.message : t("common.serverUnreachable");
       setActivities((prev) => [
-        { id: `init-${Date.now()}`, title: "Bağlantı hatası", detail: msg, status: "error" as const, timestamp: "" },
+        { id: `init-${Date.now()}`, title: t("common.connectionError"), detail: msg, status: "error" as const, timestamp: "" },
         ...prev,
       ]);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     refreshCore();
@@ -124,33 +142,33 @@ export default function App() {
 
   async function handleRunDoctor() {
     setBusy(true);
-    await pushActivity("Doctor sağlık kontrolü çalıştırılıyor", async () => {
+    await pushActivity(t("act.doctorTitle"), async () => {
       const rep = await apiFetch<DoctorReport>("/api/actions/doctor", { method: "POST" });
       setDoctor(rep);
-      return rep.ok ? "Tüm kontroller yeşil." : "Bazı kontrollerde uyarı var.";
+      return rep.ok ? t("act.doctorOk") : t("act.doctorWarn");
     });
     setBusy(false);
   }
 
   async function handleRunSync() {
     setBusy(true);
-    await pushActivity("Antigravity ile senkronize ediliyor", async () => {
+    await pushActivity(t("act.syncTitle"), async () => {
       const res = await apiFetch<{ doctor: DoctorReport }>("/api/actions/sync", { method: "POST" });
       setDoctor(res.doctor);
       await refreshCore();
-      return "Skill, workflow ve MCP ayarları eşitlendi.";
+      return t("act.syncOk");
     });
     setBusy(false);
   }
 
   async function handleCheckUpdates() {
     setBusy(true);
-    await pushActivity("GitHub sürümleri denetleniyor", async () => {
+    await pushActivity(t("act.updateTitle"), async () => {
       const res = await apiFetch<{ release: ReleaseInfo }>("/api/updates/check");
       setRelease(res.release);
       return res.release.update_available
-        ? `Yeni sürüm bulundu: v${res.release.latest_version}`
-        : res.release.message || `Güncel (v${res.release.local_version})`;
+        ? t("act.updateFound", { version: res.release.latest_version })
+        : res.release.message || t("act.updateCurrent", { version: res.release.local_version });
     });
     setBusy(false);
   }
@@ -161,19 +179,20 @@ export default function App() {
     setNavOpen(false);
   }
 
-  const sectionLabel = NAV_ITEMS.find((n) => n.id === section)?.label ?? "";
+  const activeNav = NAV_ITEMS.find((n) => n.id === section);
+  const sectionLabel = activeNav ? t(activeNav.labelKey) : "";
 
   return (
     <div className="flex min-h-screen bg-canvas text-fg">
       <a href="#main" className="skip-link">
-        İçeriğe geç
+        {t("common.skipToContent")}
       </a>
 
       {/* Mobile top bar */}
       <header className="fixed inset-x-0 top-0 z-30 flex h-12 items-center gap-3 border-b border-hairline bg-sidebar px-3 lg:hidden">
         <button
           type="button"
-          aria-label="Menüyü aç"
+          aria-label={t("common.openMenu")}
           aria-expanded={navOpen}
           aria-controls="primary-sidebar"
           onClick={() => setNavOpen(true)}
@@ -183,11 +202,12 @@ export default function App() {
         </button>
         <span className="text-sm font-medium tracking-tight">engram-hub</span>
         <span className="truncate text-xs text-fg-2">{sectionLabel}</span>
+        <LanguageSwitcher className="ml-auto" />
         <button
           type="button"
-          aria-label="Komut paletini aç"
+          aria-label={t("common.openPalette")}
           onClick={() => setPaletteOpen(true)}
-          className="ml-auto inline-flex h-9 w-9 items-center justify-center rounded-lg border border-hairline text-fg-soft hover:bg-white/[0.05]"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-hairline text-fg-soft hover:bg-white/[0.05]"
         >
           <Search className="h-4 w-4" strokeWidth={1.5} />
         </button>
@@ -196,7 +216,7 @@ export default function App() {
       {navOpen && (
         <button
           type="button"
-          aria-label="Menüyü kapat"
+          aria-label={t("common.closeMenu")}
           tabIndex={-1}
           onClick={() => setNavOpen(false)}
           className="fixed inset-0 z-40 bg-black/60 lg:hidden"
@@ -229,14 +249,14 @@ export default function App() {
         >
           <span className="flex items-center gap-2">
             <Search className="h-3.5 w-3.5" strokeWidth={1.5} />
-            Hızlı ara...
+            {t("common.quickSearch")}
           </span>
           <kbd className="rounded border border-hairline bg-canvas px-1.5 py-0.5 font-mono text-[10px] text-fg-muted">
             Ctrl K
           </kbd>
         </button>
 
-        <nav className="flex-1 space-y-1" aria-label="Ana menü">
+        <nav className="flex-1 space-y-1" aria-label={t("nav.mainMenu")}>
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = section === item.id;
@@ -256,17 +276,56 @@ export default function App() {
                   className={`h-4 w-4 ${active ? "text-signal" : "text-fg-muted"}`}
                   strokeWidth={1.5}
                 />
-                <span>{item.label}</span>
+                <span>{t(item.labelKey)}</span>
               </button>
             );
           })}
         </nav>
 
-        <div className="mt-4 border-t border-soft pt-3 px-2 text-[11px] text-fg-muted flex items-center justify-between">
-          <span>127.0.0.1 yerel</span>
+        <div className="mt-3 flex items-center justify-between px-1">
+          <span className="text-[11px] text-fg-muted">{t("common.langSwitchLabel")}</span>
+          <LanguageSwitcher />
+        </div>
+
+        <div className="mt-2 rounded-lg border border-hairline bg-surface p-2.5 text-xs">
+          {cloudStatus?.connected ? (
+            <button
+              type="button"
+              onClick={() => navigateTo("cloud")}
+              className="flex w-full items-center justify-between gap-2 text-left"
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <Cloud className="h-3.5 w-3.5 shrink-0 text-signal" strokeWidth={1.5} />
+                <span className="truncate font-medium text-fg">
+                  {cloudStatus.account_email || "Morbi Cloud"}
+                </span>
+              </span>
+              <span className="rounded border border-ok/30 bg-ok/10 px-1.5 py-0.5 font-mono text-[10px] text-ok-fg">
+                {t("nav.cloudBadge")}
+              </span>
+            </button>
+          ) : (
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-fg-2">
+                <HardDrive className="h-3.5 w-3.5 text-ok-fg" strokeWidth={1.5} />
+                <span className="text-[11px]">{t("nav.localMode")}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setOnboardingOpen(true)}
+                className="rounded border border-strong bg-elevated px-2 py-0.5 text-[11px] font-medium text-fg transition-colors hover:border-signal"
+              >
+                {t("nav.signIn")}
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-3 border-t border-soft pt-3 px-2 text-[11px] text-fg-muted flex items-center justify-between">
+          <span>{t("nav.localLocked")}</span>
           <span className="inline-flex items-center gap-1.5 font-mono text-ok-fg">
             <span className="h-1.5 w-1.5 rounded-full bg-ok" />
-            Kilitli
+            {t("nav.locked")}
           </span>
         </div>
       </aside>
@@ -320,6 +379,14 @@ export default function App() {
               onActivity={pushActivity}
             />
           )}
+          {section === "cloud" && (
+            <CloudAccountView
+              cloudStatus={cloudStatus}
+              onStatusChange={setCloudStatus}
+              onRefreshCore={refreshCore}
+              onActivity={pushActivity}
+            />
+          )}
           {section === "settings" && (
             <SettingsView skills={skills} onRefreshAll={refreshCore} onActivity={pushActivity} />
           )}
@@ -336,12 +403,24 @@ export default function App() {
         onRunSync={handleRunSync}
       />
 
+      {/* First-Run / Triggerable Morbi Cloud Login vs Continue Local Modal */}
+      <CloudOnboardingModal
+        open={onboardingOpen}
+        defaultCloudUrl={cloudStatus?.cloud_url || "https://morbidev.live"}
+        onResolved={(next) => {
+          setCloudStatus(next);
+          setOnboardingOpen(false);
+        }}
+        onOpenFullCloudTab={() => navigateTo("cloud")}
+        onClose={() => setOnboardingOpen(false)}
+      />
+
       {/* Bottom-Right Live Activity Drawer */}
       {activities.length > 0 && (
         <div
           className="fixed bottom-4 right-4 z-40 w-[calc(100vw-2rem)] max-w-80 space-y-2"
           aria-live="polite"
-          aria-label="Canlı işlem bildirimleri"
+          aria-label={t("common.liveNotifications")}
         >
           {activities.slice(0, 3).map((act) => (
             <div
@@ -366,7 +445,7 @@ export default function App() {
               </div>
               <button
                 type="button"
-                aria-label="Bildirimi kapat"
+                aria-label={t("common.closeNotice")}
                 onClick={() => setActivities((prev) => prev.filter((x) => x.id !== act.id))}
                 className="text-fg-muted hover:text-fg"
               >

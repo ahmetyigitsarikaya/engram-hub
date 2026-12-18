@@ -4,6 +4,16 @@ All notable changes to `engram-hub` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] - 2026-12-19
+
+### Added
+- **Morbi Cloud Optional Sync & Device Pairing (`memory/cloud_sync.py`, `memory/cloud_auth.py`, `hub/backend/routes_cloud.py`)**: Added optional Morbi Account sign-in, 8-character CLI/Hub device pairing, incremental cloud memory & graph-link push/pull with tombstone deletion (`schema v3`), and cross-machine Market/Profile roaming (`engram_cli.py cloud login|status|sync|logout`). Local-first `brain.db` mode remains 100% unlimited and offline-capable.
+- **Hub Local vs. Cloud Onboarding & Account View (`CloudOnboardingModal.tsx`, `CloudAccountView.tsx`)**: Added first-launch mode chooser (unlimited Local mode vs. Morbi Cloud Sync), cloud quota telemetry, one-click sync, and device pairing directly in the Hub UI.
+- **Bilingual TR/EN Internationalization (`hub/frontend/src/i18n/`)**: Added full Turkish & English language support with persistent locale switcher across the Hub interface.
+
+### Fixed
+- **Cloudflare WAF & Error Envelope Parsing (`memory/cloud_sync.py`)**: Added standard `User-Agent` header (`engram-hub/<version> (+https://morbidev.live)`) and safe `_extract_http_error_message()` handling dict, string, and list FastAPI error payloads.
+
 ## [2.2.3] - 2026-12-17
 
 ### Security Hardening & Closure

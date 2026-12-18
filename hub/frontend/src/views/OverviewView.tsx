@@ -10,6 +10,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { apiFetch } from "../api";
+import { useI18n } from "../i18n/I18nContext";
 import type { DoctorReport, NavSection, OverviewData, ReleaseInfo, TelemetryData } from "../types";
 
 interface Props {
@@ -33,6 +34,7 @@ export function OverviewView({
   onCheckUpdates,
   onNavigate,
 }: Props) {
+  const { t } = useI18n();
   const counts = overview?.counts;
   const connected = overview?.antigravity_installed ?? false;
   const [telemetry, setTelemetry] = useState<TelemetryData | null>(null);
@@ -46,7 +48,7 @@ export function OverviewView({
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-hairline pb-5">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-medium tracking-tight text-fg">Genel Bakış</h1>
+            <h1 className="text-2xl font-medium tracking-tight text-fg">{t("overview.title")}</h1>
             <span className="rounded border border-hairline bg-elevated px-2 py-0.5 font-mono text-xs text-fg-soft tabular-nums">
               v{overview?.version ?? "..."}
             </span>
@@ -60,12 +62,10 @@ export function OverviewView({
               <span
                 className={`h-1.5 w-1.5 rounded-full ${connected ? "bg-ok" : "bg-warn"}`}
               />
-              {connected ? "Antigravity bağlı" : "Kurulum bekleniyor"}
+              {connected ? t("overview.connected") : t("overview.pendingInstall")}
             </span>
           </div>
-          <p className="mt-1 text-sm text-fg-2">
-            Yerel skill, araç, MCP sunucusu ve çapraz proje hafıza durumu
-          </p>
+          <p className="mt-1 text-sm text-fg-2">{t("overview.subtitle")}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -76,7 +76,7 @@ export function OverviewView({
             className="inline-flex items-center gap-2 rounded-lg bg-fg px-3.5 py-2 text-xs font-medium text-recess hover:bg-white disabled:opacity-50 transition-colors duration-150"
           >
             <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.5} />
-            Antigravity ile Senkronize Et
+            {t("overview.syncBtn")}
           </button>
           <button
             type="button"
@@ -85,7 +85,7 @@ export function OverviewView({
             className="inline-flex items-center gap-2 rounded-lg border border-strong bg-surface px-3.5 py-2 text-xs font-medium text-fg hover:bg-elevated disabled:opacity-50 transition-colors duration-150"
           >
             <Activity className="h-3.5 w-3.5" strokeWidth={1.5} />
-            Sistem Sağlığını Test Et
+            {t("overview.doctorBtn")}
           </button>
           <button
             type="button"
@@ -94,7 +94,7 @@ export function OverviewView({
             className="inline-flex items-center gap-2 rounded-lg border border-strong bg-surface px-3.5 py-2 text-xs font-medium text-fg-soft hover:bg-elevated disabled:opacity-50 transition-colors duration-150"
           >
             <DownloadCloud className="h-3.5 w-3.5" strokeWidth={1.5} />
-            Güncellemeleri Denetle
+            {t("overview.updatesBtn")}
           </button>
         </div>
       </div>

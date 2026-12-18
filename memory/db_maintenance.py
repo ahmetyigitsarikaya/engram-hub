@@ -22,7 +22,7 @@ from memory.semantic_search import (
     rotate_backups,
 )
 
-SCHEMA_USER_VERSION = 2
+SCHEMA_USER_VERSION = 3
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS memories (
@@ -133,9 +133,58 @@ def _migrate_to_v2(conn: sqlite3.Connection) -> None:
     conn.execute("CREATE INDEX IF NOT EXISTS idx_audit_runs_project ON audit_runs(project_name, created_at DESC)")
 
 
+def _migrate_to_v3(conn: sqlite3.Connection) -> None:
+    conn.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS cloud_sync_meta (
+            memory_id INTEGER PRIMARY KEY,
+            sync_uuid TEXT NOT NULL UNIQUE,
+            space_id TEXT NOT NULL DEFAULT '',
+            revision INTEGER NOT NULL DEFAULT 1,
+            content_hash TEXT NOT NULL DEFAULT '',
+            sync_status TEXT NOT NULL DEFAULT 'pending',
+            updated_at TEXT NOT NULL,
+            FOREIGN KEY (memory_id) REFERENCES memories(id) ON DELETE CASCADE
+        );
+
+        CREATE TABLE IF NOT EXISTS cloud_link_meta (
+            link_id INTEGER PRIMARY KEY,
+            link_uuid TEXT NOT NULL UNIQUE,
+            space_id TEXT NOT NULL DEFAULT '',
+            revision INTEGER NOT NULL DEFAULT 1,
+            sync_status TEXT NOT NULL DEFAULT 'pending',
+            updated_at TEXT NOT NULL,
+            FOREIGN KEY (link_id) REFERENCES memory_links(id) ON DELETE CASCADE
+        );
+
+        CREATE TABLE IF NOT EXISTS cloud_tombstones (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            entity_type TEXT NOT NULL,
+            entity_uuid TEXT NOT NULL,
+            space_id TEXT NOT NULL DEFAULT '',
+            source_sync_uuid TEXT NOT NULL DEFAULT '',
+            target_sync_uuid TEXT NOT NULL DEFAULT '',
+            relation TEXT NOT NULL DEFAULT 'related_to',
+            deleted_at TEXT NOT NULL,
+            synced INTEGER NOT NULL DEFAULT 0
+        );
+
+        CREATE TRIGGER IF NOT EXISTS trg_memories_cloud_tombstone
+        BEFORE DELETE ON memories
+        BEGIN
+            INSERT INTO cloud_tombstones (entity_type, entity_uuid, space_id, deleted_at, synced)
+            SELECT 'memory', sync_uuid, space_id, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), 0
+            FROM cloud_sync_meta
+            WHERE memory_id = OLD.id AND sync_status = 'synced';
+        END;
+        """
+    )
+
+
 MIGRATIONS: Tuple[Tuple[int, Callable[[sqlite3.Connection], None]], ...] = (
     (1, _migrate_to_v1),
     (2, _migrate_to_v2),
+    (3, _migrate_to_v3),
 )
 
 

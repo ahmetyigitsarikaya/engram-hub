@@ -63,6 +63,7 @@ exclude = [
   "**/__pycache__",
   "**/*.pyc",
   "**/*.pyo",
+  "morbi/**",
   "skills/community-*",
   "hub/frontend/node_modules",
 ]
@@ -93,6 +94,7 @@ exclude = [
 [tool.hatch.build.targets.sdist]
 exclude = [
   "/.venv",
+  "/morbi",
   "/third_party",
   "/dist",
   "/hub/frontend/node_modules",
