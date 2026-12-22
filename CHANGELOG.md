@@ -4,6 +4,17 @@ All notable changes to `engram-hub` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.0] - 2026-12-22
+
+### Added
+- **All Community Bundle (`bundle-install-all-community`)**: Added a 355-skill verified community bundle (~4.1 MB estimated) covering MIT, Apache-2.0, and CC-BY-4.0 packages from the community catalog.
+- **Background Community Bundle Downloads**: `POST /api/store/install/bundle/{bundle_id}` now runs GitHub-sourced bundles through a single-flight background `DownloadManager` with per-package security scans, failure isolation, already-installed skipping, batched connected-app sync, and live status via `GET /api/store/downloads/status`. Individual community skills install directly from their raw `SKILL.md` URL.
+- **Estimated Download Sizes & Bottom-Left Download Status Panel**: Added validated optional `estimated_size_kb` fields to packages and bundles, size badges on Store bundle/package cards and the preview drawer, an "Install Bundle" flow with live progress, the "Show All" pagination action, and a collapsible bottom-left Download Status panel with polling, manual Check, ARIA progressbar, and failure details.
+
+### Fixed
+- **Community Skill Install Compatibility**: Fixed the pre-install security scanner false positives on benign documentation (role/example tags, API-key guidance, and vendor CLI install snippets) while keeping executable shell/pipe patterns and credential-exfiltration attempts blocked. This allows all 355 verified community skills in the all-community bundle to install cleanly.
+- **Catalog Bundle Integrity Check**: Updated the integrity test to expect the 12th bundle and verify size estimates for all skills and bundles.
+
 ## [2.6.1] - 2026-12-22
 
 ### Added

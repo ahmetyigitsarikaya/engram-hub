@@ -20,6 +20,7 @@ import os
 import re
 import shutil
 import tempfile
+import threading
 import time
 import uuid
 import zipfile
@@ -60,6 +61,10 @@ ALLOWED_TYPES = {"skill", "tool", "mcp_server", "workflow"}
 ALLOWED_TIERS = {"official", "verified_community", "community"}
 ALLOWED_EXEC = {"prompt_only", "python_cli", "mcp_stdio"}
 SAFE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{1,63}$")
+
+
+def _is_valid_size_kb(value: Any) -> bool:
+    return not isinstance(value, bool) and isinstance(value, (int, float)) and value >= 0
 
 
 def validate_catalog(data: Dict[str, Any]) -> Tuple[bool, List[str]]:
@@ -112,6 +117,8 @@ def validate_catalog(data: Dict[str, Any]) -> Tuple[bool, List[str]]:
             errors.append(f"Package '{pid}' invalid trust_tier: {pkg.get('trust_tier')}")
         if pkg.get("execution_type") not in ALLOWED_EXEC:
             errors.append(f"Package '{pid}' invalid execution_type: {pkg.get('execution_type')}")
+        if "estimated_size_kb" in pkg and not _is_valid_size_kb(pkg.get("estimated_size_kb")):
+            errors.append(f"Package '{pid}' invalid estimated_size_kb: {pkg.get('estimated_size_kb')}")
 
     bundles = data.get("bundles") or []
     for idx, b in enumerate(bundles):
@@ -119,6 +126,8 @@ def validate_catalog(data: Dict[str, Any]) -> Tuple[bool, List[str]]:
             errors.append(f"bundles[{idx}] must be an object.")
             continue
         bid = b.get("id", f"bundle-{idx}")
+        if "estimated_size_kb" in b and not _is_valid_size_kb(b.get("estimated_size_kb")):
+            errors.append(f"Bundle '{bid}' invalid estimated_size_kb: {b.get('estimated_size_kb')}")
         for pid in b.get("package_ids", []):
             if pid not in seen_ids:
                 errors.append(f"Bundle '{bid}' references unknown package_id '{pid}'")
@@ -237,6 +246,11 @@ def _sync_antigravity_if_installed(repo_root: Path, home_dir: Optional[Path] = N
     )
 
 
+def sync_installed_apps(repo_root: Path, home_dir: Optional[Path] = None, disabled_skills: Optional[List[str]] = None) -> None:
+    """Sync installed skills/tools/MCP config with connected apps when setup state exists."""
+    _sync_antigravity_if_installed(repo_root, home_dir=home_dir, disabled_skills=disabled_skills)
+
+
 # ---------------------------------------------------------------------------
 # Staging Area for Mandatory Pre-Install Security Scan
 # ---------------------------------------------------------------------------
@@ -260,6 +274,36 @@ def compute_tree_sha256(root: Path) -> str:
     return h.hexdigest()
 
 
+def tree_size_bytes(root: Path) -> int:
+    """Total byte size of regular files under a directory tree."""
+    base = root.resolve()
+    total = 0
+    for p in base.rglob("*"):
+        if p.is_file() and not p.is_symlink():
+            total += p.stat().st_size
+    return total
+
+
+def package_download_url(pkg: Dict[str, Any]) -> str:
+    """Resolve the zero-Git download URL for a GitHub-sourced catalog package."""
+    src = pkg.get("source") or {}
+    if src.get("kind") != "github":
+        raise ValueError(f"Package '{pkg.get('id')}' is not a GitHub package.")
+    branch = str(src.get("branch") or "main").strip("/")
+    repo = str(src.get("repo") or "").strip("/")
+    subpath = str(src.get("subpath") or "").strip("/")
+    raw_url = str(src.get("raw_url") or "").strip()
+    if pkg.get("type") == "skill" and raw_url:
+        return raw_url
+    if repo and subpath:
+        return f"https://github.com/{repo}/tree/{branch}/{subpath}"
+    if raw_url:
+        return raw_url
+    if repo:
+        return f"https://github.com/{repo}/tree/{branch}"
+    raise ValueError(f"Package '{pkg.get('id')}' has no download source URL.")
+
+
 class StagingManager:
     """Holds downloaded/uploaded packages in a private user staging dir until verified commit."""
 
@@ -275,6 +319,7 @@ class StagingManager:
                 pass
         self._cleanup_stale_dirs()
         self._records: Dict[str, Dict[str, Any]] = {}
+        self._lock = threading.RLock()
 
     def _cleanup_stale_dirs(self) -> None:
         now = time.time()
@@ -297,15 +342,20 @@ class StagingManager:
     ) -> Dict[str, Any]:
         sid = uuid.uuid4().hex[:12]
         stage_dir = self.base_dir / sid
-        dl_info = stage_package_from_url(
-            url,
-            stage_dir,
-            repo_root=repo_root,
-            subpath_override=subpath,
-            home_dir=home_dir,
-        )
-        scan = scan_package(stage_dir)
-        tree_hash = compute_tree_sha256(stage_dir)
+        try:
+            dl_info = stage_package_from_url(
+                url,
+                stage_dir,
+                repo_root=repo_root,
+                subpath_override=subpath,
+                home_dir=home_dir,
+            )
+            scan = scan_package(stage_dir)
+            tree_hash = compute_tree_sha256(stage_dir)
+            size_bytes = tree_size_bytes(stage_dir)
+        except Exception:
+            shutil.rmtree(stage_dir, ignore_errors=True)
+            raise
         rec = {
             "stage_id": sid,
             "package_id": _sanitize_id(package_id),
@@ -313,11 +363,13 @@ class StagingManager:
             "source_url": url,
             "stage_dir": str(stage_dir),
             "tree_sha256": tree_hash,
+            "size_bytes": size_bytes,
             "staged_at": time.time(),
             "download": dl_info,
             "security": scan,
         }
-        self._records[sid] = rec
+        with self._lock:
+            self._records[sid] = rec
         return rec
 
     def stage_from_zip(
@@ -329,9 +381,14 @@ class StagingManager:
     ) -> Dict[str, Any]:
         sid = uuid.uuid4().hex[:12]
         stage_dir = self.base_dir / sid
-        dl_info = stage_package_from_zip_bytes(zip_bytes, stage_dir)
-        scan = scan_package(stage_dir)
-        tree_hash = compute_tree_sha256(stage_dir)
+        try:
+            dl_info = stage_package_from_zip_bytes(zip_bytes, stage_dir)
+            scan = scan_package(stage_dir)
+            tree_hash = compute_tree_sha256(stage_dir)
+            size_bytes = tree_size_bytes(stage_dir)
+        except Exception:
+            shutil.rmtree(stage_dir, ignore_errors=True)
+            raise
         rec = {
             "stage_id": sid,
             "package_id": _sanitize_id(package_id),
@@ -339,12 +396,29 @@ class StagingManager:
             "source_url": "local-zip",
             "stage_dir": str(stage_dir),
             "tree_sha256": tree_hash,
+            "size_bytes": size_bytes,
             "staged_at": time.time(),
             "download": dl_info,
             "security": scan,
         }
-        self._records[sid] = rec
+        with self._lock:
+            self._records[sid] = rec
         return rec
+
+    def discard_staged(self, stage_id: str) -> None:
+        """Drop a staged package record and remove its staging directory."""
+        with self._lock:
+            rec = self._records.pop(stage_id, None)
+        if not rec:
+            return
+        stage_dir = Path(rec.get("stage_dir", ""))
+        try:
+            resolved = stage_dir.resolve()
+            base = self.base_dir.resolve()
+        except OSError:
+            return
+        if resolved.is_relative_to(base) and resolved.exists():
+            shutil.rmtree(resolved, ignore_errors=True)
 
     def commit_staged(
         self,
@@ -355,8 +429,10 @@ class StagingManager:
         override_id: Optional[str] = None,
         override_type: Optional[str] = None,
         allow_high_risk: bool = False,
+        sync: bool = True,
     ) -> Dict[str, Any]:
-        rec = self._records.get(stage_id)
+        with self._lock:
+            rec = self._records.get(stage_id)
         if not rec:
             raise ValueError(f"Unknown or expired stage_id: {stage_id}")
         stage_dir = Path(rec["stage_dir"])
@@ -381,10 +457,12 @@ class StagingManager:
         pkg_id = _sanitize_id(override_id or rec["package_id"])
         pkg_type = override_type or rec["package_type"]
         installed_path = _install_staged_files(stage_dir, repo_root, pkg_id, pkg_type)
-        _sync_antigravity_if_installed(repo_root, home_dir=home_dir)
+        if sync:
+            _sync_antigravity_if_installed(repo_root, home_dir=home_dir)
 
         shutil.rmtree(stage_dir, ignore_errors=True)
-        self._records.pop(stage_id, None)
+        with self._lock:
+            self._records.pop(stage_id, None)
         return {
             "ok": True,
             "package_id": pkg_id,

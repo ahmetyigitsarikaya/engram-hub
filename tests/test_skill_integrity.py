@@ -31,7 +31,12 @@ class TestSkillAndWorkflowIntegrity(unittest.TestCase):
         ok, errs = validate_catalog(cat)
         self.assertTrue(ok, f"Catalog errors: {errs}")
         self.assertEqual(len(cat["packages"]), 526)
-        self.assertEqual(len(cat["bundles"]), 11)
+        self.assertEqual(len(cat["bundles"]), 12)
+        self.assertTrue(all(pkg.get("estimated_size_kb", 0) > 0 for pkg in cat["packages"] if pkg["type"] == "skill"))
+        self.assertTrue(all(b.get("estimated_size_kb", 0) > 0 for b in cat["bundles"]))
+        community = next(b for b in cat["bundles"] if b["id"] == "bundle-install-all-community")
+        self.assertEqual(len(community["package_ids"]), 355)
+        self.assertGreater(community["estimated_size_kb"], 3000)
 
 
 if __name__ == "__main__":

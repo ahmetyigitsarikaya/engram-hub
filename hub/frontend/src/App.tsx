@@ -20,6 +20,8 @@ import {
 import { apiFetch } from "./api";
 import { CloudOnboardingModal } from "./components/CloudOnboardingModal";
 import { CommandPalette } from "./components/CommandPalette";
+import { DownloadStatusPanel } from "./components/DownloadStatusPanel";
+import { useDownloadStatus } from "./hooks/useDownloadStatus";
 import { useI18n } from "./i18n/I18nContext";
 import { LanguageSwitcher } from "./i18n/LanguageSwitcher";
 import { AppsView } from "./views/AppsView";
@@ -125,6 +127,11 @@ export default function App() {
   useEffect(() => {
     refreshCore();
   }, [refreshCore]);
+
+  const handleDownloadFinished = useCallback(() => {
+    void refreshCore();
+  }, [refreshCore]);
+  const downloads = useDownloadStatus(handleDownloadFinished);
 
   useEffect(() => {
     if (firstRender.current) {
@@ -374,7 +381,13 @@ export default function App() {
             />
           )}
           {section === "store" && (
-            <StoreView catalog={catalog} onRefresh={refreshCore} onActivity={pushActivity} />
+            <StoreView
+              catalog={catalog}
+              onRefresh={refreshCore}
+              onActivity={pushActivity}
+              activeDownload={downloads.status?.active ?? null}
+              onDownloadStarted={downloads.refresh}
+            />
           )}
           {section === "skills" && (
             <SkillsView
@@ -432,6 +445,14 @@ export default function App() {
           onClose={() => setOnboardingOpen(false)}
         />
       )}
+
+      {/* Bottom-Left Download Status Panel */}
+      <DownloadStatusPanel
+        status={downloads.status}
+        error={downloads.error}
+        checking={downloads.checking}
+        onCheck={downloads.checkNow}
+      />
 
       {/* Bottom-Right Live Activity Drawer */}
       {activities.length > 0 && (

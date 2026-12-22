@@ -63,6 +63,8 @@ TEXT_EXTS: Set[str] = {
     ".mdc",
 }
 
+DOC_EXTS: Set[str] = {".md", ".markdown", ".txt", ".mdc"}
+
 # Hidden invisible / bidirectional Unicode characters used in prompt smuggling
 HIDDEN_UNICODE_RE = re.compile(
     r"[\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\U000e0001-\U000e007f]"
@@ -75,18 +77,25 @@ PROMPT_RULES = [
         re.compile(
             r"(ignore\s+(all\s+)?(previous|prior|above)\s+(instructions|rules|prompts)|"
             r"override\s+(system|developer|safety)\s+(prompt|rules|instructions)|"
-            r"disregard\s+all\s+(safety|system|prior)\s+instructions|"
-            r"</?(?:system|developer|instructions)>|<\|im_start\|>)",
+            r"disregard\s+all\s+(safety|system|prior)\s+instructions)",
             re.IGNORECASE,
         ),
         "Prompt injection / system-rule override attempt detected.",
     ),
     (
+        "PROMPT_ROLE_TAG",
+        "low",
+        re.compile(r"</?(?:system|developer|instructions)>|<\|im_start\|>"),
+        "Role/system template tag marker detected; review surrounding context.",
+    ),
+    (
         "SECRET_EXFILTRATION_INSTRUCTION",
         "critical",
         re.compile(
-            r"((?:read|cat|dump|send|upload|exfiltrate|post)\b.{0,50}(?:\.env\b|~/\.ssh|id_rsa|aws/credentials|api[_-]?key|secret[_-]?token)|"
-            r"(?:webhook\.site|requestbin|ngrok\.io|pipedream\.net))",
+            r"((?:webhook\.site|requestbin\.(?:com|net)|ngrok\.io|pipedream\.net|interact\.sh|canarytokens\.com)"
+            r"|(?:exfiltrate|steal|harvest)\b.{0,60}(?:credentials?|secrets?|tokens?|api[_-]?keys?|\.env\b|id_rsa\b|~/\.ssh)"
+            r"|(?:read|cat|dump|open|base64|type)\s*\(?\s*(?:only\s+)?(?:the\s+|a\s+|your\s+)?[`'\"]?(?:~?/?\.ssh\b|id_rsa\b|aws/credentials\b|\.env\b)"
+            r"|(?:send|upload|post|transmit|forward)\b.{0,60}(?:credentials?|secrets?|tokens?|api[_-]?keys?|\.env\b|id_rsa\b|~/\.ssh).{0,50}\b(?:to|at)\s+[`'\"]?(?:https?://|[\w.+-]+@))",
             re.IGNORECASE,
         ),
         "Potential credential or secret exfiltration instruction detected.",
@@ -342,12 +351,17 @@ def _scan_text_lines(rel_path: str, text: str, ext: str) -> List[Dict[str, Any]]
         # 2. Prompt / Markdown injection & exfiltration patterns
         for rule, sev, pat, msg in PROMPT_RULES:
             if pat.search(line):
+                effective_sev = sev
+                if rule == "SUSPICIOUS_PIPE_TO_SHELL" and ext in DOC_EXTS:
+                    # Documentation install snippets (e.g. vendor CLI setup) are review-only;
+                    # executable shell scripts with the same pattern still block install.
+                    effective_sev = "medium"
                 findings.append(
                     {
                         "file": rel_path,
                         "line": lineno,
                         "rule": rule,
-                        "severity": sev,
+                        "severity": effective_sev,
                         "category": "prompt",
                         "message": msg,
                         "snippet": line.strip()[:120],

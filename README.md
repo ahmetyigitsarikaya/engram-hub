@@ -2,7 +2,7 @@
 
 Local-first hub for **AI agent skills (`SKILL.md`)**, **persistent SQLite FTS5 memory (Model Context Protocol / MCP)**, **multi-agent workflow orchestration**, and **zero-git GitHub installs** — built for [Antigravity](https://github.com/ahmetyigitsarikaya/engram-hub) with pre-install static security scanning.
 
-[![Version](https://img.shields.io/badge/version-v2.6.1-111317?style=flat-square&labelColor=08090B)](https://github.com/ahmetyigitsarikaya/engram-hub/releases/tag/v2.2.3)
+[![Version](https://img.shields.io/badge/version-v2.7.0-111317?style=flat-square&labelColor=08090B)](https://github.com/ahmetyigitsarikaya/engram-hub/releases/tag/v2.7.0)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22C55E?style=flat-square&labelColor=08090B)](./LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-38BDF8?style=flat-square&labelColor=08090B)](./requirements.txt)
 [![MCP 2025-03-26](https://img.shields.io/badge/MCP-2025--03--26%20stdio-F4F5F7?style=flat-square&labelColor=08090B)](./memory/mcp_server.py)
@@ -15,7 +15,7 @@ Local-first hub for **AI agent skills (`SKILL.md`)**, **persistent SQLite FTS5 m
 `engram-hub` is a local-first developer workbench and reusable engineering ecosystem for AI coding agents. Instead of repeating architecture rules, UI design standards, or cross-project lessons in every chat session, `engram-hub` packages them into a single, versioned local workspace:
 
 - **Persistent Cross-Project Brain (MCP + CLI):** Zero-dependency Python **SQLite + FTS5 (BM25)** memory store with Turkish/English diacritic normalization, partial-token matching, smart deduplication, cross-project recall (`recall_project`), and a lightweight `memory_links` knowledge graph (`depends_on`, `pairs_with`, `evolved_from`).
-- **Modular `SKILL.md` Library (38 Skills + 9 Profiles):** Two-layer routing (`AGENTS.md` + `orchestrator/ROUTING_INDEX.md`) and 9 curated profiles (`fullstack-web`, `systems-cpp-rust`, `ai-ml-python`, `cloud-go-devops`, `mobile-desktop`, `game-dev-graphics`, `security-audit`, `minimal-core`, `all`) spanning Python, TypeScript/Node, Rust, Modern C++, Go, C#/.NET, PHP, SQL, Mobile, Desktop, AI/ML, LLM/RAG, Game Dev, Cloud/Linux, SRE, A11y, i18n, ETL, and Embedded/IoT.
+- **Modular `SKILL.md` Library (40 Official Skills + 9 Profiles):** Two-layer routing (`AGENTS.md` + `orchestrator/ROUTING_INDEX.md`) and 9 curated profiles (`fullstack-web`, `systems-cpp-rust`, `ai-ml-python`, `cloud-go-devops`, `mobile-desktop`, `game-dev-graphics`, `security-audit`, `minimal-core`, `all`) spanning Python, TypeScript/Node, Rust, Modern C++, Go, C#/.NET, PHP, SQL, Mobile, Desktop, AI/ML, LLM/RAG, Game Dev, Cloud/Linux, SRE, A11y, i18n, ETL, and Embedded/IoT.
 - **17 Multi-Language Auditors & CLI Tools (JSON / Markdown / SARIF 2.1.0):** `tools/audit_runner.py` orchestrates secret scanning, multi-language SAST, dependency/license checks, SQL/OpenAPI/Docker/SEO/A11y/circular-dependency audits, stack recommendation, and optional local linters—plus unified `engram_cli.py`, Git pre-commit hooks, and Cursor/Claude Code export.
 - **Local Web Hub, Audit Center & MCP Playground (`python hub.py`):** Pre-built React + TypeScript + Tailwind UI served by FastAPI on `127.0.0.1` — **no Node.js or `git` required at runtime**. Includes Audit Center (SARIF export + `audit_runs` trend history), live stdio MCP Playground (13 MCP tools), interactive SVG `memory_links` graph, `SKILL.md` editor with token badges, and `Ctrl+K` command palette.
 - **Zero-Git GitHub Store & Self-Updater:** Install skills, tools, workflows, MCP servers, or curated bundles from GitHub repo URLs, subfolder URLs (`/tree/...`), raw `SKILL.md` links, or local `.zip` archives without `git`. Check and apply GitHub Release updates with automatic `brain.db` backup and rollback snapshots.
@@ -31,12 +31,12 @@ flowchart LR
     Agent["Antigravity / AI Coding Agent"]
     Rules["AGENTS.md & GEMINI.md\n(Routing + Core Laws)"]
     Orch["orchestrator/\nMASTER_ORCHESTRATOR & SUBAGENT_PROTOCOL"]
-    Skills["skills/* (38 SKILL.md)\nworkflows/* (11 Slash Flows)"]
+    Skills["skills/* (40 SKILL.md)\nworkflows/* (11 Slash Flows)"]
     MCP["memory/mcp_server.py\n(Stdio JSON-RPC 2.0 · 13 Tools)"]
     Brain[("~/.agent-brain/brain.db\nSQLite WAL + FTS5 + Hybrid Search")]
     Hub["hub.py -> FastAPI (127.0.0.1)\n+ Pre-built React/Vite UI"]
     Gate["hub/backend/security_scanner.py\n+ github_engine.py (Zero-Git)"]
-    Reg["registry/catalog.json\n(76 Packages + 10 Bundles)"]
+    Reg["registry/catalog.json\n(526 Packages + 12 Bundles)"]
 
     Agent --> Rules
     Agent --> Orch
@@ -117,7 +117,7 @@ python engram_cli.py export-ide --ide cursor --profile all # Export rules for Cu
 ```text
 engram-hub/
 ├── AGENTS.md                       # Compact global rules & two-layer routing pointer
-├── VERSION                         # Semantic version (2.6.1)
+├── VERSION                         # Semantic version (2.7.0)
 ├── pyproject.toml                  # PEP 621 PyPI package & `engram-hub` CLI entrypoint
 ├── engram_cli.py                   # Unified CLI (scan, audit, recommend, profile, brain, hub, hook, export-ide)
 ├── installer_core.py               # Pure-Python install, update, profile, doctor & uninstall engine
@@ -126,7 +126,7 @@ engram-hub/
 ├── config/hub_config.json          # GitHub repo, branch & extra registry URLs
 ├── orchestrator/
 │   ├── MASTER_ORCHESTRATOR.md      # Two-Plane (Plan -> Execute -> Verify) protocol
-│   ├── ROUTING_INDEX.md            # Full 38-skill trigger, language & priority matrix
+│   ├── ROUTING_INDEX.md            # Full 40-skill trigger, language & priority matrix
 │   └── SUBAGENT_PROTOCOL.md        # Handoff envelopes, API contracts & QA gates
 ├── profiles/                       # 9 smart skill & auditor profiles (*.json)
 ├── memory/
@@ -137,9 +137,9 @@ engram-hub/
 │   ├── backend/                    # FastAPI API, Zero-Git GitHub engine, Audit API & Security Scanner
 │   └── frontend/                   # React + TypeScript + Tailwind UI + Audit Center (pre-built dist/)
 ├── registry/
-│   ├── catalog.json                # 76 official & verified community packages + 10 bundles
+│   ├── catalog.json                # 526 official & verified community packages + 12 bundles
 │   └── schema.json                 # Strict JSON Schema validated in CI
-├── skills/                         # 38 modular skills (SKILL.md + references/ + templates/)
+├── skills/                         # 40 official skills (SKILL.md + references/ + templates/)
 ├── tools/                          # 17 Python stdlib CLI utilities & multi-language auditors
 ├── workflows/                      # 11 multi-agent slash workflows
 ├── tests/                          # Unit, CLI, MCP stdio, auditor, profile, installer, security & Hub API tests
@@ -152,7 +152,7 @@ engram-hub/
 
 ### Smart Profiles (`profiles/*.json`)
 Activate any profile via `python engram_cli.py profile <name>` or `python install.py --profile <name>`:
-- `all` — All 38 skills active
+- `all` — All 40 official skills active
 - `minimal-core` — Lean 7-skill core (`debugger-rootcause`, `qa-code-reviewer`, `security-auditor`, `testing-strategy`, `refactoring-clean-code`, `memory-curator`, `git-release-engineering`)
 - `fullstack-web` — Web UI, backend APIs, DB migrations, SEO, a11y, i18n, and performance
 - `systems-cpp-rust` — Rust, C++20/23, embedded/IoT, performance, and security
@@ -162,7 +162,7 @@ Activate any profile via `python engram_cli.py profile <name>` or `python instal
 - `game-dev-graphics` — Game loops, ECS, Vulkan/DX12/WebGPU, C++, Rust, and performance
 - `security-audit` — Security auditing, debugging, QA review, cloud hardening, and release engineering
 
-### Skills (`skills/*/SKILL.md` — 38 Official Skills)
+### Skills (`skills/*/SKILL.md` — 40 Official Skills)
 | Domain | Skills |
 | :--- | :--- |
 | **Web & UI Craft** | `frontend-craft`, `ui-motion-microinteractions`, `humanizer-copy`, `seo-growth`, `accessibility-a11y`, `i18n-localization` |

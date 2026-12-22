@@ -171,6 +171,7 @@ export interface CatalogPackage {
   homepage?: string;
   installed?: boolean;
   enabled?: boolean;
+  estimated_size_kb?: number;
 }
 
 export interface CatalogBundle {
@@ -181,6 +182,53 @@ export interface CatalogBundle {
   tags: string[];
   package_ids: string[];
   trust_tier: string;
+  estimated_size_kb?: number;
+}
+
+export interface BundleInstallResponse {
+  ok: boolean;
+  bundle_id: string;
+  mode?: "sync" | "background";
+  activated_packages?: string[];
+  already_running?: boolean;
+  job?: DownloadJob;
+}
+
+export interface DownloadFailure {
+  package_id: string;
+  name: string;
+  error: string;
+}
+
+export interface DownloadJob {
+  job_id: string;
+  bundle_id: string;
+  bundle_name: string;
+  kind: string;
+  status: "queued" | "running" | "completed" | "completed_with_errors" | "failed";
+  started_at: string;
+  finished_at: string | null;
+  total: number;
+  completed: number;
+  installed: number;
+  skipped: number;
+  failed: number;
+  estimated_size_kb: number;
+  downloaded_bytes: number;
+  downloaded_kb: number;
+  percent: number;
+  current_package_id?: string;
+  current_package_name?: string;
+  error?: string | null;
+  failures: DownloadFailure[];
+  failures_total: number;
+  elapsed_seconds?: number;
+}
+
+export interface DownloadStatusResponse {
+  active: DownloadJob | null;
+  last: DownloadJob | null;
+  checked_at: string;
 }
 
 export interface CatalogResponse {

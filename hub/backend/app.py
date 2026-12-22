@@ -26,6 +26,7 @@ REPO_ROOT_DEFAULT = Path(__file__).resolve().parent.parent.parent
 if str(REPO_ROOT_DEFAULT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT_DEFAULT))
 
+from hub.backend.download_manager import DownloadManager
 from hub.backend.hub_deps import require_hub_token, resolve_brain_db
 from hub.backend.registry_service import StagingManager
 from hub.backend.routes_brain import router as brain_router
@@ -144,6 +145,7 @@ def create_app(
     app.state.repo_root = root
     app.state.home_dir = home_dir
     app.state.staging = StagingManager(home_dir=home_dir)
+    app.state.downloads = DownloadManager(staging=app.state.staging)
 
     _attach_security_middleware(app, dev_mode=dev_mode)
 

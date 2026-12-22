@@ -3,6 +3,7 @@ import {
   Check,
   ExternalLink,
   Globe,
+  Loader2,
   Package,
   Plus,
   Search,
@@ -14,12 +15,22 @@ import {
 import { apiFetch } from "../api";
 import { useI18n } from "../i18n/I18nContext";
 import { SecurityReportPanel } from "../components/SecurityReportPanel";
-import type { CatalogBundle, CatalogPackage, CatalogResponse, SecurityReport } from "../types";
+import { formatSizeKb } from "../utils/format";
+import type {
+  BundleInstallResponse,
+  CatalogBundle,
+  CatalogPackage,
+  CatalogResponse,
+  DownloadJob,
+  SecurityReport,
+} from "../types";
 
 interface Props {
   catalog: CatalogResponse | null;
   onRefresh: () => void;
   onActivity: (title: string, fn: () => Promise<string | void>) => Promise<void>;
+  activeDownload?: DownloadJob | null;
+  onDownloadStarted?: () => void;
 }
 
 interface StagedResult {
@@ -29,8 +40,8 @@ interface StagedResult {
   security: SecurityReport;
 }
 
-export function StoreView({ catalog, onRefresh, onActivity }: Props) {
-  const { t } = useI18n();
+export function StoreView({ catalog, onRefresh, onActivity, activeDownload, onDownloadStarted }: Props) {
+  const { t, intlTag } = useI18n();
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const [tierFilter, setTierFilter] = useState<string>("all");
@@ -55,6 +66,8 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
 
   const packages = catalog?.packages ?? [];
   const bundles = catalog?.bundles ?? [];
+  const selectedSizeKb = selectedPkg?.estimated_size_kb ?? 0;
+  const hasSelectedSize = selectedSizeKb > 0;
 
   const filteredPackages = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -114,11 +127,20 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
 
   async function handleInstallBundle(bundle: CatalogBundle) {
     await onActivity(t("store.actBundle", { name: bundle.name }), async () => {
-      await apiFetch(`/api/store/install/bundle/${encodeURIComponent(bundle.id)}`, {
-        method: "POST",
-      });
+      const res = await apiFetch<BundleInstallResponse>(
+        `/api/store/install/bundle/${encodeURIComponent(bundle.id)}`,
+        { method: "POST" },
+      );
+      if (res.mode === "background") {
+        onDownloadStarted?.();
+        return t("store.actBundleStarted", {
+          count: res.job?.total ?? bundle.package_ids.length,
+        });
+      }
       onRefresh();
-      return t("store.actBundleOk", { count: bundle.package_ids.length });
+      return t("store.actBundleOk", {
+        count: res.activated_packages?.length ?? bundle.package_ids.length,
+      });
     });
   }
 
@@ -286,30 +308,72 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
         <div className="space-y-3">
           <h2 className="text-xs font-medium text-fg-2">{t("store.bundlesTitle")}</h2>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {bundles.map((b) => (
-              <div
-                key={b.id}
-                className="flex items-start justify-between gap-4 rounded-xl border border-hairline bg-surface p-4"
-              >
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-2">
-                    <Package className="h-4 w-4 text-signal" strokeWidth={1.5} />
-                    <h3 className="text-sm font-medium text-fg">{b.name}</h3>
-                    <span className="font-mono text-[11px] text-fg-muted tabular-nums">
-                      {t("store.pkgCount", { count: b.package_ids.length })}
-                    </span>
-                  </div>
-                  <p className="text-xs text-fg-2">{b.description}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleInstallBundle(b)}
-                  className="shrink-0 rounded-lg border border-strong bg-elevated px-3 py-1.5 text-xs font-medium text-fg hover:bg-white/[0.1] transition-colors duration-150"
+            {bundles.map((b) => {
+              const active = activeDownload && activeDownload.bundle_id === b.id ? activeDownload : null;
+              const anyActive = Boolean(activeDownload);
+              const size = formatSizeKb(b.estimated_size_kb, intlTag);
+              const hasSize = typeof b.estimated_size_kb === "number" && b.estimated_size_kb > 0;
+              const cardPercent = active ? Math.max(0, Math.min(100, Math.round(active.percent))) : 0;
+              return (
+                <div
+                  key={b.id}
+                  className="flex items-start justify-between gap-4 rounded-xl border border-hairline bg-surface p-4"
                 >
-                  {t("store.installBtn")}
-                </button>
-              </div>
-            ))}
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <Package className="h-4 w-4 shrink-0 text-signal" strokeWidth={1.5} />
+                      <h3 className="text-sm font-medium text-fg">{b.name}</h3>
+                      <span className="font-mono text-[11px] text-fg-muted tabular-nums">
+                        {t("store.pkgCount", { count: b.package_ids.length })}
+                      </span>
+                      {hasSize && (
+                        <span
+                          title={t("store.estimatedDownload", { size })}
+                          aria-label={t("store.estimatedDownload", { size })}
+                          className="inline-flex items-center rounded border border-hairline bg-elevated px-1.5 py-0.5 font-mono text-[10px] text-fg-2 tabular-nums"
+                        >
+                          ~{size}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-fg-2">{b.description}</p>
+                    {active && (
+                      <div
+                        className="space-y-1 pt-1"
+                        role="progressbar"
+                        aria-label={t("downloads.progressAria", { name: b.name })}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={cardPercent}
+                      >
+                        <div className="h-1.5 w-full overflow-hidden rounded-full border border-hairline bg-recess">
+                          <div
+                            className="h-full rounded-full bg-signal transition-[width] duration-300 motion-reduce:transition-none"
+                            style={{ width: `${cardPercent}%` }}
+                          />
+                        </div>
+                        <p className="font-mono text-[10px] text-signal tabular-nums">
+                          {t("downloads.progress", { completed: active.completed, total: active.total })} · {cardPercent}%
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={anyActive}
+                    onClick={() => handleInstallBundle(b)}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-strong bg-elevated px-3 py-1.5 text-xs font-medium text-fg hover:bg-white/[0.1] disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-150"
+                  >
+                    {active && <Loader2 className="h-3 w-3 motion-safe:animate-spin" strokeWidth={1.5} />}
+                    {active
+                      ? t("store.installingProgress", { percent: cardPercent })
+                      : anyActive
+                        ? t("store.bundleBusy")
+                        : t("store.installBundleBtn")}
+                  </button>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
@@ -349,17 +413,29 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
                 <p className="line-clamp-2 text-xs text-fg-2">{pkg.description}</p>
               </div>
 
-              <div className="mt-4 flex items-center justify-between border-t border-soft pt-2.5 text-[11px] text-fg-muted">
-                <span>{pkg.author}</span>
-                <span className="font-mono">
-                  {pkg.trust_tier === "official" ? t("store.officialBadge") : t("store.verifiedBadge")}
+              <div className="mt-4 flex items-center justify-between gap-2 border-t border-soft pt-2.5 text-[11px] text-fg-muted">
+                <span className="min-w-0 truncate">{pkg.author}</span>
+                <span className="flex shrink-0 items-center gap-2">
+                  {typeof pkg.estimated_size_kb === "number" && pkg.estimated_size_kb > 0 && (
+                    <span
+                      title={t("store.estimatedDownload", {
+                        size: formatSizeKb(pkg.estimated_size_kb, intlTag),
+                      })}
+                      className="font-mono tabular-nums"
+                    >
+                      ~{formatSizeKb(pkg.estimated_size_kb, intlTag)}
+                    </span>
+                  )}
+                  <span className="font-mono">
+                    {pkg.trust_tier === "official" ? t("store.officialBadge") : t("store.verifiedBadge")}
+                  </span>
                 </span>
               </div>
             </button>
           ))}
           </div>
           {filteredPackages.length > visibleCount && (
-            <div className="flex justify-center pt-2">
+            <div className="flex flex-wrap justify-center gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setVisibleCount((c) => c + 48)}
@@ -367,6 +443,15 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
               >
                 +48 ({filteredPackages.length - visibleCount})
               </button>
+              {filteredPackages.length - visibleCount > 48 && (
+                <button
+                  type="button"
+                  onClick={() => setVisibleCount(filteredPackages.length)}
+                  className="rounded-lg border border-hairline bg-surface px-4 py-2 text-xs font-medium text-fg-2 hover:bg-elevated hover:text-fg transition-colors duration-150"
+                >
+                  {t("store.showAll", { count: filteredPackages.length })}
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -408,7 +493,11 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
             </div>
 
             <div className="flex-1 overflow-y-auto p-6 space-y-5">
-              <div className="grid grid-cols-3 gap-3 rounded-lg border border-hairline bg-surface p-3 text-xs">
+              <div
+                className={`grid gap-3 rounded-lg border border-hairline bg-surface p-3 text-xs ${
+                  hasSelectedSize ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"
+                }`}
+              >
                 <div>
                   <span className="text-fg-muted block">ID</span>
                   <span className="font-mono text-fg">{selectedPkg.id}</span>
@@ -421,6 +510,14 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
                   <span className="text-fg-muted block">{t("store.source")}</span>
                   <span className="font-mono text-fg">{selectedPkg.source.repo || "builtin"}</span>
                 </div>
+                {hasSelectedSize && (
+                  <div>
+                    <span className="text-fg-muted block">{t("store.estimatedSizeLabel")}</span>
+                    <span className="font-mono text-fg tabular-nums">
+                      ~{formatSizeKb(selectedSizeKb, intlTag)}
+                    </span>
+                  </div>
+                )}
               </div>
 
               {previewLoading && (

@@ -14,6 +14,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from pydantic import BaseModel, Field
 
+from hub.backend.download_manager import DownloadInProgressError
 from hub.backend.github_engine import stage_package_from_url
 from hub.backend.hub_deps import require_hub_token
 from hub.backend.registry_service import (
@@ -21,6 +22,7 @@ from hub.backend.registry_service import (
     create_new_skill,
     install_mcp_from_catalog,
     load_merged_catalog,
+    package_download_url,
     toggle_skill_enabled,
     uninstall_package,
 )
@@ -166,8 +168,8 @@ def api_store_preview(pkg_id: str, request: Request) -> Dict[str, Any]:
                 },
                 "source": "catalog_mcp",
             }
-        target_url = src.get("raw_url") or f"https://github.com/{src.get('repo')}/tree/{src.get('branch', 'main')}/{src.get('subpath', '')}"
         try:
+            target_url = package_download_url(pkg)
             with tempfile.TemporaryDirectory() as tmp:
                 stage_dir = Path(tmp) / "pkg"
                 stage_package_from_url(target_url, stage_dir, repo_root=root, home_dir=home_dir)
@@ -262,11 +264,10 @@ def api_install_catalog_pkg(pkg_id: str, req: CatalogInstallRequest, request: Re
         return {"ok": True, "package_id": pkg_id, "synced": True}
 
     if src.get("kind") == "github":
-        url = (
-            f"https://github.com/{src['repo']}/tree/{src.get('branch', 'main')}/{src.get('subpath', '')}"
-            if src.get("subpath")
-            else (src.get("raw_url") or f"https://github.com/{src['repo']}")
-        )
+        try:
+            url = package_download_url(pkg)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail={"code": "UNSUPPORTED_SOURCE", "message": str(exc)})
         staged = request.app.state.staging.stage_from_url(
             url, repo_root=root, package_id=pkg_id, package_type=pkg["type"], home_dir=home_dir
         )
@@ -286,16 +287,41 @@ def api_install_bundle(bundle_id: str, request: Request) -> Dict[str, Any]:
     bundle = next((b for b in cat["bundles"] if b["id"] == bundle_id), None)
     if not bundle:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": f"Bundle '{bundle_id}' not found."})
+
+    by_id = {p["id"]: p for p in cat["packages"]}
+    bundle_pkgs = [by_id[pid] for pid in bundle.get("package_ids", []) if pid in by_id]
+    if any((p.get("source") or {}).get("kind") == "github" for p in bundle_pkgs):
+        try:
+            started = request.app.state.downloads.start_bundle_job(
+                bundle, bundle_pkgs, repo_root=root, home_dir=home_dir
+            )
+        except DownloadInProgressError as exc:
+            raise HTTPException(
+                status_code=409,
+                detail={"code": "DOWNLOAD_IN_PROGRESS", "message": str(exc), "job": exc.job},
+            )
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=400,
+                detail={"code": "BUNDLE_INSTALL_FAILED", "message": str(exc)},
+            )
+        return {"ok": True, "bundle_id": bundle_id, "mode": "background", **started}
+
     installed_ids: List[str] = []
-    for pid in bundle.get("package_ids", []):
-        pkg = next((p for p in cat["packages"] if p["id"] == pid), None)
-        if pkg and pkg["type"] == "skill" and (root / "skills" / pid / "SKILL.md").exists():
+    for pkg in bundle_pkgs:
+        pid = pkg["id"]
+        if pkg["type"] == "skill" and (root / "skills" / pid / "SKILL.md").exists():
             toggle_skill_enabled(pid, True, repo_root=root, home_dir=home_dir)
             installed_ids.append(pid)
-        elif pkg and (pkg.get("source") or {}).get("kind") == "builtin":
+        elif (pkg.get("source") or {}).get("kind") == "builtin":
             installed_ids.append(pid)
     _sync_antigravity_state(root, home_dir)
-    return {"ok": True, "bundle_id": bundle_id, "activated_packages": installed_ids}
+    return {"ok": True, "bundle_id": bundle_id, "mode": "sync", "activated_packages": installed_ids}
+
+
+@router.get("/api/store/downloads/status")
+def api_download_status(request: Request) -> Dict[str, Any]:
+    return request.app.state.downloads.get_status()
 
 
 @router.delete("/api/store/uninstall/{pkg_type}/{pkg_id}")

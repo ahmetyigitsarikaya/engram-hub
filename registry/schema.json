@@ -54,7 +54,8 @@
             }
           },
           "requirements": { "type": "array", "items": { "type": "string" } },
-          "homepage": { "type": "string" }
+          "homepage": { "type": "string" },
+          "estimated_size_kb": { "type": "number", "minimum": 0 }
         }
       }
     },
@@ -70,7 +71,8 @@
           "description": { "type": "string" },
           "tags": { "type": "array", "items": { "type": "string" } },
           "package_ids": { "type": "array", "items": { "type": "string" } },
-          "trust_tier": { "type": "string", "enum": ["official", "verified_community", "community"] }
+          "trust_tier": { "type": "string", "enum": ["official", "verified_community", "community"] },
+          "estimated_size_kb": { "type": "number", "minimum": 0 }
         }
       }
     }
