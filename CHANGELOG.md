@@ -4,6 +4,11 @@ All notable changes to `engram-hub` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.1] - 2026-12-22
+
+### Added
+- **Install All Bundle (`bundle-install-all`)**: Added featured one-click `Install All — Complete Core Suite` bundle to `registry/catalog.json` activating all 70 core packages (40 official skills, 18 built-in CLI/audit tools, 11 slash workflows, and `agent-brain` MCP).
+
 ## [2.6.0] - 2026-12-22
 
 ### Added
