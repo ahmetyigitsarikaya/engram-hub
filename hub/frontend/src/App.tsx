@@ -56,7 +56,7 @@ const NAV_ITEMS: Array<{ id: NavSection; labelKey: Parameters<ReturnType<typeof 
 ];
 
 export default function App() {
-  const { t } = useI18n();
+  const { t, intlTag } = useI18n();
   const [section, setSection] = useState<NavSection>("overview");
   const [sectionPayload, setSectionPayload] = useState<string | undefined>(undefined);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -77,7 +77,7 @@ export default function App() {
 
   const pushActivity = useCallback(async (title: string, fn: () => Promise<string | void>) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    const ts = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    const ts = new Date().toLocaleTimeString(intlTag, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     setActivities((prev) => [{ id, title, status: "running" as const, timestamp: ts }, ...prev].slice(0, 6));
     try {
       const detail = await fn();
@@ -88,7 +88,7 @@ export default function App() {
       const msg = err instanceof Error ? err.message : t("common.actionFailed");
       setActivities((prev) => prev.map((a) => (a.id === id ? { ...a, status: "error", detail: msg } : a)));
     }
-  }, [t]);
+  }, [t, intlTag]);
 
   const refreshCore = useCallback(async () => {
     try {

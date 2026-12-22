@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Play, Plus, Server, Trash2, Wrench } from "lucide-react";
 import { apiFetch } from "../api";
+import { useI18n } from "../i18n/I18nContext";
 
 interface McpServerEntry {
   command?: string;
@@ -15,6 +16,7 @@ interface Props {
 }
 
 export function StudioView({ repoRoot, onActivity }: Props) {
+  const { t } = useI18n();
   const [servers, setServers] = useState<Record<string, McpServerEntry>>({});
   const [mcpPath, setMcpPath] = useState("");
   const [selectedServer, setSelectedServer] = useState("agent-brain");
@@ -99,7 +101,7 @@ export function StudioView({ repoRoot, onActivity }: Props) {
       setPlayOutput({
         ok: false,
         latency_ms: 0,
-        response: { error: err instanceof Error ? err.message : "Test başarısız" },
+        response: { error: err instanceof Error ? err.message : t("studio.actTestFailed") },
         stderr: "",
       });
     } finally {
@@ -109,7 +111,7 @@ export function StudioView({ repoRoot, onActivity }: Props) {
 
   async function handleAddMcp() {
     if (!newMcpId.trim() || !newMcpCmd.trim()) return;
-    await onActivity(`MCP sunucusu ekleniyor: ${newMcpId}`, async () => {
+    await onActivity(t("studio.actAdding", { id: newMcpId }), async () => {
       await apiFetch("/api/mcp/servers", {
         method: "POST",
         body: JSON.stringify({
@@ -123,15 +125,15 @@ export function StudioView({ repoRoot, onActivity }: Props) {
       setNewMcpCmd("");
       setNewMcpArgs("");
       await loadMcp();
-      return "mcp_config.json güncellendi.";
+      return t("studio.actAdded");
     });
   }
 
   async function handleDeleteMcp(id: string) {
-    await onActivity(`MCP sunucusu siliniyor: ${id}`, async () => {
+    await onActivity(t("studio.actDeleting", { id }), async () => {
       await apiFetch(`/api/mcp/servers/${encodeURIComponent(id)}`, { method: "DELETE" });
       await loadMcp();
-      return `${id} kaldırıldı.`;
+      return t("studio.actDeleted", { id });
     });
   }
 
@@ -145,7 +147,7 @@ export function StudioView({ repoRoot, onActivity }: Props) {
       });
       setScannerResult(res);
     } catch (err) {
-      await onActivity("Project Scanner Hatası", async () => {
+      await onActivity(t("studio.actScannerError"), async () => {
         throw err;
       });
     } finally {
@@ -163,7 +165,7 @@ export function StudioView({ repoRoot, onActivity }: Props) {
       });
       setAuditResult(res);
     } catch (err) {
-      await onActivity("Frontend Auditor Hatası", async () => {
+      await onActivity(t("studio.actAuditorError"), async () => {
         throw err;
       });
     } finally {
@@ -176,9 +178,9 @@ export function StudioView({ repoRoot, onActivity }: Props) {
   return (
     <div className="space-y-6">
       <div className="border-b border-hairline pb-5">
-        <h1 className="text-2xl font-medium tracking-tight text-fg">Tools & MCP Studio</h1>
+        <h1 className="text-2xl font-medium tracking-tight text-fg">{t("studio.title")}</h1>
         <p className="mt-1 text-sm text-fg-2">
-          Canlı MCP stdio test alanı, mcp_config.json yönetimi ve görsel proje tarayıcı / denetleyici
+          {t("studio.subtitle")}
         </p>
       </div>
 
@@ -189,9 +191,9 @@ export function StudioView({ repoRoot, onActivity }: Props) {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Server className="h-4 w-4 text-fg-2" strokeWidth={1.5} />
-              <h2 className="text-sm font-medium text-fg">MCP Sunucuları</h2>
+              <h2 className="text-sm font-medium text-fg">{t("studio.serversTitle")}</h2>
             </div>
-            <span className="font-mono text-[11px] text-fg-muted tabular-nums">{serverKeys.length} kayıtlı</span>
+            <span className="font-mono text-[11px] text-fg-muted tabular-nums">{t("studio.serversCount", { count: serverKeys.length })}</span>
           </div>
 
           <p className="truncate font-mono text-[11px] text-fg-muted" title={mcpPath}>
@@ -200,7 +202,7 @@ export function StudioView({ repoRoot, onActivity }: Props) {
 
           <div className="space-y-2">
             {serverKeys.length === 0 ? (
-              <p className="text-xs text-fg-muted">Henüz kayıtlı MCP sunucusu yok.</p>
+              <p className="text-xs text-fg-muted">{t("studio.noServers")}</p>
             ) : (
               serverKeys.map((id) => (
                 <div
@@ -216,7 +218,7 @@ export function StudioView({ repoRoot, onActivity }: Props) {
                   <button
                     type="button"
                     onClick={() => handleDeleteMcp(id)}
-                    aria-label={`${id} sil`}
+                    aria-label={t("studio.deleteAria", { id })}
                     className="rounded p-1.5 text-fg-muted hover:bg-danger/15 hover:text-danger-fg"
                   >
                     <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -227,26 +229,26 @@ export function StudioView({ repoRoot, onActivity }: Props) {
           </div>
 
           <div className="border-t border-hairline pt-3 space-y-2">
-            <p className="text-xs font-medium text-fg-2">Yeni Stdio MCP Ekle</p>
+            <p className="text-xs font-medium text-fg-2">{t("studio.addServerTitle")}</p>
             <div className="grid grid-cols-2 gap-2">
-              <input aria-label="ID (örn. my-mcp)"
+              <input aria-label={t("studio.idPlaceholder")}
                 value={newMcpId}
                 onChange={(e) => setNewMcpId(e.target.value)}
-                placeholder="ID (örn. my-mcp)"
+                placeholder={t("studio.idPlaceholder")}
                 className="rounded-lg border border-hairline bg-sidebar px-2.5 py-1.5 text-xs text-fg"
               />
-              <input aria-label="Komut (python / npx)"
+              <input aria-label={t("studio.cmdPlaceholder")}
                 value={newMcpCmd}
                 onChange={(e) => setNewMcpCmd(e.target.value)}
-                placeholder="Komut (python / npx)"
+                placeholder={t("studio.cmdPlaceholder")}
                 className="rounded-lg border border-hairline bg-sidebar px-2.5 py-1.5 text-xs text-fg"
               />
             </div>
             <div className="flex gap-2">
-              <input aria-label="Argümanlar (boşlukla ayrılmış)"
+              <input aria-label={t("studio.argsPlaceholder")}
                 value={newMcpArgs}
                 onChange={(e) => setNewMcpArgs(e.target.value)}
-                placeholder="Argümanlar (boşlukla ayrılmış)"
+                placeholder={t("studio.argsPlaceholder")}
                 className="flex-1 rounded-lg border border-hairline bg-sidebar px-2.5 py-1.5 text-xs text-fg"
               />
               <button
@@ -255,7 +257,7 @@ export function StudioView({ repoRoot, onActivity }: Props) {
                 className="inline-flex items-center gap-1 rounded-lg border border-strong bg-elevated px-3 py-1.5 text-xs text-fg hover:bg-white/[0.1]"
               >
                 <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
-                Ekle
+                {t("studio.addBtn")}
               </button>
             </div>
           </div>
@@ -264,7 +266,7 @@ export function StudioView({ repoRoot, onActivity }: Props) {
         {/* Live MCP Playground */}
         <div className="rounded-xl border border-hairline bg-surface p-5 space-y-4 lg:col-span-7">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-medium text-fg">Canlı MCP Playground</h2>
+            <h2 className="text-sm font-medium text-fg">{t("studio.playgroundTitle")}</h2>
             {playOutput && (
               <span
                 className={`font-mono text-xs tabular-nums ${
@@ -278,7 +280,7 @@ export function StudioView({ repoRoot, onActivity }: Props) {
 
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <select
-              aria-label="MCP sunucusu"
+              aria-label={t("studio.serverLabel")}
               value={selectedServer}
               onChange={(e) => setSelectedServer(e.target.value)}
               className="rounded-lg border border-hairline bg-sidebar px-3 py-2 text-xs text-fg"
@@ -291,7 +293,7 @@ export function StudioView({ repoRoot, onActivity }: Props) {
             </select>
 
             <select
-              aria-label="MCP JSON-RPC metodu"
+              aria-label={t("studio.methodLabel")}
               value={action}
               onChange={(e) => setAction(e.target.value as "initialize" | "tools/list" | "tools/call")}
               className="rounded-lg border border-hairline bg-sidebar px-3 py-2 font-mono text-xs text-fg"
@@ -308,20 +310,20 @@ export function StudioView({ repoRoot, onActivity }: Props) {
               className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-fg px-3.5 py-2 text-xs font-medium text-recess hover:bg-white disabled:opacity-50"
             >
               <Play className="h-3.5 w-3.5" strokeWidth={1.5} />
-              {playBusy ? "Çalışıyor..." : "İsteği Gönder"}
+              {playBusy ? t("studio.sending") : t("studio.send")}
             </button>
           </div>
 
           {action === "tools/call" && (
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <input aria-label="Araç adı (örn. search_memory)"
+              <input aria-label={t("studio.toolNameLabel")}
                 value={toolName}
                 onChange={(e) => setToolName(e.target.value)}
-                placeholder="Araç adı (örn. search_memory)"
+                placeholder={t("studio.toolNameLabel")}
                 className="rounded-lg border border-hairline bg-sidebar px-3 py-2 font-mono text-xs text-fg"
               />
               <input
-                aria-label="Araç argümanları (JSON)"
+                aria-label={t("studio.toolArgsLabel")}
                 value={argsJson}
                 onChange={(e) => setArgsJson(e.target.value)}
                 placeholder='{"query": "dark"}'
@@ -333,7 +335,7 @@ export function StudioView({ repoRoot, onActivity }: Props) {
           <pre className="h-64 overflow-auto rounded-lg border border-soft bg-sidebar p-3.5 font-mono text-[11px] leading-relaxed text-fg-soft">
             {playOutput
               ? JSON.stringify(playOutput.response, null, 2)
-              : "// Bir sunucu ve metod seçip 'İsteği Gönder' butonuna basın."}
+              : t("studio.outputHint")}
           </pre>
         </div>
       </div>
@@ -342,14 +344,14 @@ export function StudioView({ repoRoot, onActivity }: Props) {
       <div className="rounded-xl border border-hairline bg-surface p-5 space-y-4">
         <div className="flex items-center gap-2">
           <Wrench className="h-4 w-4 text-fg-2" strokeWidth={1.5} />
-          <h2 className="text-sm font-medium text-fg">Görsel Araç Çalıştırıcı</h2>
+          <h2 className="text-sm font-medium text-fg">{t("studio.runnerTitle")}</h2>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <input aria-label="Proje veya frontend klasör yolu (örn. C:\Users\...\my-app)"
+          <input aria-label={t("studio.pathLabel")}
             value={toolPath}
             onChange={(e) => setToolPath(e.target.value)}
-            placeholder="Proje veya frontend klasör yolu (örn. C:\Users\...\my-app)"
+            placeholder={t("studio.pathPlaceholder")}
             className="flex-1 min-w-[260px] rounded-lg border border-hairline bg-sidebar px-3 py-2 font-mono text-xs text-fg"
           />
           <button
@@ -358,7 +360,7 @@ export function StudioView({ repoRoot, onActivity }: Props) {
             onClick={runProjectScanner}
             className="rounded-lg border border-strong bg-elevated px-3.5 py-2 text-xs font-medium text-fg hover:bg-white/[0.1] disabled:opacity-50"
           >
-            Project Scanner Çalıştır
+            {t("studio.runScanner")}
           </button>
           <button
             type="button"
@@ -366,7 +368,7 @@ export function StudioView({ repoRoot, onActivity }: Props) {
             onClick={runFrontendAuditor}
             className="rounded-lg border border-strong bg-elevated px-3.5 py-2 text-xs font-medium text-signal hover:bg-white/[0.1] disabled:opacity-50"
           >
-            Frontend Auditor Çalıştır
+            {t("studio.runAuditor")}
           </button>
         </div>
 
@@ -374,7 +376,7 @@ export function StudioView({ repoRoot, onActivity }: Props) {
           <div className="grid grid-cols-1 gap-4 md:grid-cols-12 rounded-lg border border-soft bg-sidebar p-4">
             <div className="space-y-2 md:col-span-5 text-xs">
               <div className="font-medium text-fg">
-                {scannerResult.project_name} ({scannerResult.total_files} dosya)
+                {scannerResult.project_name} ({t("studio.filesCount", { count: scannerResult.total_files })})
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {scannerResult.tech_stack.map((t) => (
@@ -387,7 +389,7 @@ export function StudioView({ repoRoot, onActivity }: Props) {
                 ))}
               </div>
               <div className="pt-2">
-                <p className="text-fg-muted mb-1">Giriş noktaları</p>
+                <p className="text-fg-muted mb-1">{t("studio.entrypoints")}</p>
                 <div className="font-mono text-[11px] text-fg-2 space-y-0.5">
                   {scannerResult.entrypoints.slice(0, 8).map((e) => (
                     <div key={e}>{e}</div>
@@ -405,7 +407,7 @@ export function StudioView({ repoRoot, onActivity }: Props) {
           <div className="space-y-3 rounded-lg border border-soft bg-sidebar p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums">
               <span className="text-fg">
-                Taranan: {auditResult.files_scanned} dosya · Skor:{" "}
+                {t("studio.scannedScore", { files: auditResult.files_scanned })}{" "}
                 <strong className={auditResult.score >= 85 ? "text-ok-fg" : "text-warn-fg"}>
                   {auditResult.score}/100
                 </strong>
@@ -416,7 +418,7 @@ export function StudioView({ repoRoot, onActivity }: Props) {
               </span>
             </div>
             {auditResult.findings.length === 0 ? (
-              <p className="text-xs text-ok-fg">Hiçbir AI-slop, erişilebilirlik veya SEO ihlali bulunmadı.</p>
+              <p className="text-xs text-ok-fg">{t("studio.noFindings")}</p>
             ) : (
               <div className="max-h-56 overflow-y-auto space-y-2">
                 {auditResult.findings.map((f, i) => (

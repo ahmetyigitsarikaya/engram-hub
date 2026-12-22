@@ -4,6 +4,18 @@ All notable changes to `engram-hub` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.0] - 2026-12-22
+
+### Added
+- **Systems Safety & Vulnerability Auditor (`tools/systems_safety_auditor.py`)**: Pure-stdlib static analyzer integrated into `tools/audit_runner.py` (JSON / Markdown / SARIF 2.1.0) covering:
+  - **Rust (`.rs`)**: Undocumented `unsafe` blocks (missing `// SAFETY:` proof), `mem::transmute` UB, `MaybeUninit::assume_init` / `from_raw_parts` / `from_utf8_unchecked`, non-test `.unwrap()`/`panic!()` (ignoring `#[cfg(test)]`), Tokio blocking calls (`std::fs`/`std::thread::sleep` in async modules), `extern "C"` FFI without `catch_unwind`, shell/SQL injection sinks, global lint suppressions, and optional `--external` `cargo audit --json` CVE scanning.
+  - **C & C++ (`.c/.h/.cc/.cpp/.hpp`)**: Unbounded buffer APIs, non-literal format-string exploits, `system()`/`popen()`, TOCTOU temp files, `ptr = realloc(ptr, ...)` leak patterns, weak `rand()`, raw `new`/`delete`, and `reinterpret_cast`.
+- **New Official Skills (40 Official Skills, 79 Catalog Packages)**:
+  - `skills/intent-clarifier/SKILL.md` — Deep user intent & requirements clarification with a zero-interrogation threshold for clear requests.
+  - `skills/c-systems-security/SKILL.md` — CERT-C compliant C11/C17/C23 systems safety and C↔Rust FFI boundaries.
+- **Upgraded Systems Skills & Profiles**: Deepened `rust-systems-craft` and `cpp-modern-systems`, and updated `ROUTING_INDEX.md`, `profiles/systems-cpp-rust.json`, `profiles/security-audit.json`, `profiles/minimal-core.json`, and `registry/catalog.json`.
+- **Verification**: `65/65` tests passing; `100/100` `systems_safety_auditor` & `skill_token_auditor` (40 skills) scores.
+
 ## [2.4.0] - 2026-12-22
 
 ### Added

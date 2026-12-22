@@ -111,7 +111,7 @@ export function OverviewView({
       {/* Compact telemetry strip */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <div className="rounded-xl border border-hairline bg-surface p-4">
-          <p className="text-xs text-fg-2">Aktif Skill</p>
+          <p className="text-xs text-fg-2">{t("overview.activeSkills")}</p>
           <p className="mt-2 font-mono text-2xl font-medium text-fg tabular-nums">
             {counts ? `${counts.skills_active}/${counts.skills_total}` : "--"}
           </p>
@@ -119,36 +119,36 @@ export function OverviewView({
         </div>
 
         <div className="rounded-xl border border-hairline bg-surface p-4">
-          <p className="text-xs text-fg-2">Slash Workflow</p>
+          <p className="text-xs text-fg-2">{t("overview.workflowsLabel")}</p>
           <p className="mt-2 font-mono text-2xl font-medium text-fg tabular-nums">
             {counts?.workflows ?? "--"}
           </p>
-          <p className="mt-1 text-xs text-fg-muted">Hazır çoklu ajan akışı</p>
+          <p className="mt-1 text-xs text-fg-muted">{t("overview.workflowsSub")}</p>
         </div>
 
         <div className="rounded-xl border border-hairline bg-surface p-4">
-          <p className="text-xs text-fg-2">CLI Araçları</p>
+          <p className="text-xs text-fg-2">{t("overview.toolsLabel")}</p>
           <p className="mt-2 font-mono text-2xl font-medium text-fg tabular-nums">
             {counts?.tools ?? "--"}
           </p>
-          <p className="mt-1 text-xs text-fg-muted">Python stdlib araçları</p>
+          <p className="mt-1 text-xs text-fg-muted">{t("overview.toolsSub")}</p>
         </div>
 
         <div className="rounded-xl border border-hairline bg-surface p-4">
-          <p className="text-xs text-fg-2">MCP Sunucuları</p>
+          <p className="text-xs text-fg-2">{t("overview.mcpLabel")}</p>
           <p className="mt-2 font-mono text-2xl font-medium text-fg tabular-nums">
             {counts?.mcp_servers ?? "--"}
           </p>
-          <p className="mt-1 text-xs text-fg-muted">mcp_config.json kayıtlı</p>
+          <p className="mt-1 text-xs text-fg-muted">{t("overview.mcpSub")}</p>
         </div>
 
         <div className="col-span-2 rounded-xl border border-hairline bg-surface p-4 lg:col-span-1">
-          <p className="text-xs text-fg-2">Brain Hafıza</p>
+          <p className="text-xs text-fg-2">{t("overview.brainLabel")}</p>
           <p className="mt-2 font-mono text-2xl font-medium text-signal tabular-nums">
             {counts?.memories ?? "--"}
           </p>
           <p className="mt-1 font-mono text-xs text-fg-muted tabular-nums">
-            {counts?.links ?? 0} ilişki bağlantısı
+            {t("overview.linksCount", { count: counts?.links ?? 0 })}
           </p>
         </div>
       </div>
@@ -199,13 +199,13 @@ export function OverviewView({
           <div className="flex items-center justify-between border-b border-soft pb-3">
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-fg-2" strokeWidth={1.5} />
-              <h2 className="text-sm font-medium text-fg">Doctor Sağlık Kontrolleri</h2>
+              <h2 className="text-sm font-medium text-fg">{t("overview.doctorTitle")}</h2>
             </div>
             {doctor && (
               <span
                 className={`font-mono text-xs ${doctor.ok ? "text-ok-fg" : "text-danger-fg"}`}
               >
-                {doctor.ok ? "ALL CHECKS PASS" : "ACTION REQUIRED"}
+                {doctor.ok ? t("overview.doctorPass") : t("overview.doctorFail")}
               </span>
             )}
           </div>
@@ -213,7 +213,7 @@ export function OverviewView({
           {!doctor ? (
             <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
               <p className="max-w-md text-xs text-fg-2">
-                JSON bütünlüğü, UTF-8 BOM, brain.db ve canlı MCP el sıkışmasını doğrulamak için Doctor testini çalıştırın.
+                {t("overview.doctorPrompt")}
               </p>
               <button
                 type="button"
@@ -222,7 +222,7 @@ export function OverviewView({
                 className="inline-flex items-center gap-2 rounded-lg border border-strong bg-elevated px-3.5 py-2 text-xs font-medium text-fg hover:bg-white/[0.08] disabled:opacity-50 transition-colors duration-150"
               >
                 <Activity className="h-3.5 w-3.5 text-signal" strokeWidth={1.5} />
-                Doctor Testini Başlat
+                {t("overview.doctorRun")}
               </button>
             </div>
           ) : (
@@ -247,16 +247,16 @@ export function OverviewView({
         {/* Right narrow panel: Release & Quick Links */}
         <div className="space-y-4 lg:col-span-4">
           <div className="rounded-xl border border-hairline bg-surface p-5 space-y-3">
-            <h2 className="text-sm font-medium text-fg">Sürüm & GitHub Durumu</h2>
+            <h2 className="text-sm font-medium text-fg">{t("overview.releaseTitle")}</h2>
             <div className="space-y-1.5 font-mono text-xs tabular-nums">
               <div className="flex justify-between">
-                <span className="text-fg-muted">Aktif sürüm</span>
+                <span className="text-fg-muted">{t("overview.activeVersion")}</span>
                 <span className="text-fg">v{overview?.version ?? "1.0.0"}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-fg-muted">GitHub son sürüm</span>
+                <span className="text-fg-muted">{t("overview.latestVersion")}</span>
                 <span className={release?.update_available ? "text-signal" : "text-fg-2"}>
-                  {release ? `v${release.latest_version}` : "Denetlenmedi"}
+                  {release ? `v${release.latest_version}` : t("overview.notChecked")}
                 </span>
               </div>
             </div>
@@ -266,13 +266,13 @@ export function OverviewView({
               onClick={() => onNavigate("settings")}
               className="inline-flex items-center gap-1.5 text-xs text-signal hover:underline"
             >
-              Güncelleme ve GitHub ayarlarını aç
+              {t("overview.openUpdateSettings")}
               <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.5} />
             </button>
           </div>
 
           <div className="rounded-xl border border-hairline bg-surface p-5 space-y-2.5">
-            <h2 className="text-sm font-medium text-fg">Çalışma Dizini</h2>
+            <h2 className="text-sm font-medium text-fg">{t("overview.workdirTitle")}</h2>
             <p className="break-all rounded-md border border-soft bg-sidebar px-2.5 py-2 font-mono text-[11px] text-fg-2">
               {overview?.repo_root ?? "-"}
             </p>
@@ -290,14 +290,14 @@ export function OverviewView({
             <div className="flex items-center justify-between border-b border-soft pb-3">
               <div className="flex items-center gap-2">
                 <BarChart3 className="h-4 w-4 text-fg-2" strokeWidth={1.5} />
-                <h2 className="text-sm font-medium text-fg">En Çok Kullanılan Hafıza Kayıtları</h2>
+                <h2 className="text-sm font-medium text-fg">{t("overview.topMemories")}</h2>
               </div>
               <span className="font-mono text-xs text-fg-muted tabular-nums">
-                {telemetry.total_blueprints} blueprint
+                {t("overview.blueprintCount", { count: telemetry.total_blueprints })}
               </span>
             </div>
             {telemetry.top_memories.length === 0 ? (
-              <p className="py-6 text-xs text-fg-muted">Henüz kayıtlı hafıza yok.</p>
+              <p className="py-6 text-xs text-fg-muted">{t("overview.noMemories")}</p>
             ) : (
               <div className="mt-2 divide-y divide-soft">
                 {telemetry.top_memories.slice(0, 5).map((m) => (
@@ -319,24 +319,24 @@ export function OverviewView({
 
           <div className="rounded-xl border border-hairline bg-surface p-5 lg:col-span-5 space-y-3">
             <div className="flex items-center justify-between border-b border-soft pb-3">
-              <h2 className="text-sm font-medium text-fg">Denetim Telemetrisi</h2>
+              <h2 className="text-sm font-medium text-fg">{t("overview.auditTelemetry")}</h2>
               <button
                 type="button"
                 onClick={() => onNavigate("audit")}
                 className="text-xs text-signal hover:underline"
               >
-                Audit Center
+                {t("nav.audit")}
               </button>
             </div>
             <div className="grid grid-cols-2 gap-3 font-mono tabular-nums">
               <div className="rounded-lg border border-soft bg-sidebar p-3">
-                <p className="text-[11px] text-fg-muted">Ortalama Skor</p>
+                <p className="text-[11px] text-fg-muted">{t("overview.avgScore")}</p>
                 <p className="mt-1 text-xl text-fg">
                   {telemetry.average_audit_score !== null ? `${telemetry.average_audit_score}/100` : "--"}
                 </p>
               </div>
               <div className="rounded-lg border border-soft bg-sidebar p-3">
-                <p className="text-[11px] text-fg-muted">Toplam Denetim</p>
+                <p className="text-[11px] text-fg-muted">{t("overview.totalAudits")}</p>
                 <p className="mt-1 text-xl text-fg">{telemetry.total_audit_runs}</p>
               </div>
             </div>

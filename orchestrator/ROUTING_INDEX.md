@@ -1,4 +1,4 @@
-# engram-hub — Full Skill Routing Index (38 Skills)
+# engram-hub — Full Skill Routing Index (40 Skills)
 
 Use this matrix for deterministic progressive-disclosure skill selection across all programming languages, platforms, and engineering disciplines.
 
@@ -13,14 +13,15 @@ Use this matrix for deterministic progressive-disclosure skill selection across 
 | `seo-growth` | medium | seo, meta, opengraph, json-ld, sitemap, robots, core web vitals | `frontend-craft`, `performance-optimizer` |
 | `i18n-localization` | medium | i18n, l10n, localization, rtl, pluralization, timezone, currency, unicode | `frontend-craft`, `backend-architect` |
 
-## 2. Language & Runtime Specialists (8)
+## 2. Language & Runtime Specialists (9)
 
 | Skill | Priority | Triggers / Signals | Companion Skills |
 | :--- | :--- | :--- | :--- |
 | `python-systems-craft` | high | python, pyproject, uv, mypy, pyright, asyncio, fastapi, django, gil | `backend-architect`, `testing-strategy` |
 | `typescript-node-craft` | high | typescript, node, bun, esm, cjs, zod, tsconfig, strict types | `fullstack-integrator`, `testing-strategy` |
-| `rust-systems-craft` | high | rust, cargo, tokio, ownership, lifetime, unsafe, clippy, thiserror | `performance-optimizer`, `security-auditor` |
-| `cpp-modern-systems` | high | c++, cpp, cmake, raii, smart pointer, asan, ubsan, tsan, cache locality | `performance-optimizer`, `game-dev-graphics` |
+| `rust-systems-craft` | high | rust, cargo, tokio, ownership, lifetime, unsafe, clippy, miri, cargo-audit, ffi | `performance-optimizer`, `security-auditor`, `c-systems-security` |
+| `cpp-modern-systems` | high | c++, cpp, cmake, raii, smart pointer, asan, ubsan, tsan, cert-cpp, cache locality | `performance-optimizer`, `game-dev-graphics`, `c-systems-security` |
+| `c-systems-security` | high | c language, c11, c17, c23, cert-c, malloc, buffer overflow, format string, ffi, posix | `cpp-modern-systems`, `rust-systems-craft`, `security-auditor` |
 | `go-concurrency-craft` | high | golang, go, goroutine, channel, context, race detector, go vet | `backend-architect`, `cloud-linux-networking` |
 | `csharp-dotnet-craft` | high | c#, dotnet, aspnet, ef core, maui, span, async await, dependency injection | `backend-architect`, `desktop-app-craft` |
 | `php-modern-backend` | high | php, pdo, composer, laravel, symfony, phpstan, csrf, session | `security-auditor`, `sql-database-architect` |
@@ -50,10 +51,11 @@ Use this matrix for deterministic progressive-disclosure skill selection across 
 | `cloud-linux-networking` | high | linux, systemd, nginx, caddy, tls, dns, firewall, kvm, firecracker, tcp | `devops-infra`, `security-auditor` |
 | `observability-sre` | high | logging, opentelemetry, metrics, slo, health probe, graceful shutdown, runbook | `devops-infra`, `cloud-linux-networking` |
 
-## 5. Security, DevOps, Quality, Debugging & Memory (10)
+## 5. Security, DevOps, Quality, Debugging & Memory (11)
 
 | Skill | Priority | Triggers / Signals | Companion Skills |
 | :--- | :--- | :--- | :--- |
+| `intent-clarifier` | critical | clarify, requirements, ambiguous, scope, plan, understand user, discovery | `software-architecture-adr`, `memory-curator` |
 | `security-auditor` | critical | security, owasp, audit, xss, sqli, csrf, ssrf, secrets, threat model | `qa-code-reviewer` |
 | `devops-infra` | medium | docker, dockerfile, compose, ci/cd, github actions, deploy | `cloud-linux-networking`, `security-auditor` |
 | `git-release-engineering` | medium | release, semver, changelog, conventional commits, branch, rollback, ci matrix | `devops-infra`, `qa-code-reviewer` |

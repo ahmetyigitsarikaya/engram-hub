@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { apiFetch } from "../api";
+import { useI18n } from "../i18n/I18nContext";
 import { SecurityReportPanel } from "../components/SecurityReportPanel";
 import type { CatalogBundle, CatalogPackage, CatalogResponse, SecurityReport } from "../types";
 
@@ -29,6 +30,7 @@ interface StagedResult {
 }
 
 export function StoreView({ catalog, onRefresh, onActivity }: Props) {
+  const { t } = useI18n();
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const [tierFilter, setTierFilter] = useState<string>("all");
@@ -80,42 +82,42 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
       setPreviewReport(res.security);
       if (res.offline_warning) setPreviewWarning(res.offline_warning);
     } catch (err) {
-      setPreviewWarning(err instanceof Error ? err.message : "Önizleme alınamadı.");
+      setPreviewWarning(err instanceof Error ? err.message : t("store.previewError"));
     } finally {
       setPreviewLoading(false);
     }
   }
 
   async function handleInstallCatalogPkg(pkg: CatalogPackage) {
-    await onActivity(`Paket kuruluyor: ${pkg.name}`, async () => {
+    await onActivity(t("store.actInstalling", { name: pkg.name }), async () => {
       await apiFetch(`/api/store/install/catalog/${encodeURIComponent(pkg.id)}`, {
         method: "POST",
         body: JSON.stringify({ confirm: true }),
       });
       onRefresh();
-      return `${pkg.id} başarıyla kuruldu ve bağlı uygulamalarla eşitlendi.`;
+      return t("store.actInstalled", { id: pkg.id });
     });
     setSelectedPkg(null);
   }
 
   async function handleUninstallCatalogPkg(pkg: CatalogPackage) {
-    await onActivity(`Paket kaldırılıyor: ${pkg.name}`, async () => {
+    await onActivity(t("store.actUninstalling", { name: pkg.name }), async () => {
       await apiFetch(`/api/store/uninstall/${pkg.type}/${encodeURIComponent(pkg.id)}`, {
         method: "DELETE",
       });
       onRefresh();
-      return `${pkg.id} kaldırıldı.`;
+      return t("store.actUninstalled", { id: pkg.id });
     });
     setSelectedPkg(null);
   }
 
   async function handleInstallBundle(bundle: CatalogBundle) {
-    await onActivity(`Bundle kuruluyor: ${bundle.name}`, async () => {
+    await onActivity(t("store.actBundle", { name: bundle.name }), async () => {
       await apiFetch(`/api/store/install/bundle/${encodeURIComponent(bundle.id)}`, {
         method: "POST",
       });
       onRefresh();
-      return `${bundle.package_ids.length} paket aktif edildi.`;
+      return t("store.actBundleOk", { count: bundle.package_ids.length });
     });
   }
 
@@ -135,7 +137,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
       });
       setStaged(res);
     } catch (err) {
-      setStageError(err instanceof Error ? err.message : "İndirme başarısız.");
+      setStageError(err instanceof Error ? err.message : t("store.downloadFailed"));
     } finally {
       setStageBusy(false);
     }
@@ -156,7 +158,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
       });
       setStaged(res);
     } catch (err) {
-      setStageError(err instanceof Error ? err.message : "ZIP taraması başarısız.");
+      setStageError(err instanceof Error ? err.message : t("store.zipScanFailed"));
     } finally {
       setStageBusy(false);
     }
@@ -164,13 +166,13 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
 
   async function handleCommitStaged() {
     if (!staged) return;
-    await onActivity(`Harici paket kuruluyor: ${staged.package_id}`, async () => {
+    await onActivity(t("store.actCommitting", { id: staged.package_id }), async () => {
       await apiFetch(`/api/store/stage/${staged.stage_id}/commit`, {
         method: "POST",
         body: JSON.stringify({ override_id: customId.trim() || staged.package_id, override_type: customType }),
       });
       onRefresh();
-      return `${staged.package_id} güvenlik onayı sonrası kuruldu.`;
+      return t("store.actCommitted", { id: staged.package_id });
     });
     setAddModalOpen(false);
     setStaged(null);
@@ -180,7 +182,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
 
   async function handleAddRegistry() {
     if (!newRegUrl.trim()) return;
-    await onActivity("Özel registry ekleniyor", async () => {
+    await onActivity(t("store.actRegistryAdding"), async () => {
       const cfg = await apiFetch<{ extra_registries: string[] }>("/api/config");
       const next = Array.from(new Set([...(cfg.extra_registries || []), newRegUrl.trim()]));
       await apiFetch("/api/config", {
@@ -188,7 +190,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
         body: JSON.stringify({ extra_registries: next }),
       });
       onRefresh();
-      return "Yeni catalog.json kaynağı eklendi.";
+      return t("store.actRegistryAdded");
     });
     setNewRegUrl("");
     setRegModalOpen(false);
@@ -199,9 +201,9 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-hairline pb-5">
         <div>
-          <h1 className="text-2xl font-medium tracking-tight text-fg">Store</h1>
+          <h1 className="text-2xl font-medium tracking-tight text-fg">{t("store.title")}</h1>
           <p className="mt-1 text-sm text-fg-2">
-            Çoklu IDE uyumlu (Antigravity, Claude Code, Cursor, Codex, OpenCode) resmi ve doğrulanmış topluluk skill, araç, MCP ve iş akışı kataloğu
+            {t("store.subtitle")}
           </p>
         </div>
 
@@ -216,7 +218,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
             className="inline-flex items-center gap-2 rounded-lg bg-fg px-3.5 py-2 text-xs font-medium text-recess hover:bg-white transition-colors duration-150"
           >
             <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
-            Özel Paket Ekle (GitHub / ZIP)
+            {t("store.addCustom")}
           </button>
           <button
             type="button"
@@ -224,7 +226,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
             className="inline-flex items-center gap-2 rounded-lg border border-strong bg-surface px-3.5 py-2 text-xs font-medium text-fg-soft hover:bg-elevated transition-colors duration-150"
           >
             <Globe className="h-3.5 w-3.5" strokeWidth={1.5} />
-            Özel Kaynak (Registry) Ekle
+            {t("store.addRegistry")}
           </button>
         </div>
       </div>
@@ -233,17 +235,17 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[220px]">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-fg-muted" strokeWidth={1.5} />
-          <input aria-label="Skill, araç, MCP veya etiket ara..."
+          <input aria-label={t("store.searchLabel")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Skill, araç, MCP veya etiket ara..."
+            placeholder={t("store.searchPlaceholder")}
             className="w-full rounded-lg border border-hairline bg-surface py-2 pl-9 pr-3 text-xs text-fg placeholder:text-fg-muted focus:border-signal focus:outline-none"
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-1 rounded-lg border border-hairline bg-surface p-1">
           {[
-            ["all", "Tümü"],
+            ["all", t("store.filterAll")],
             ["skill", "Skill"],
             ["tool", "Tool"],
             ["mcp_server", "MCP"],
@@ -266,22 +268,22 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
         </div>
 
         <select
-          aria-label="Güven seviyesi filtresi"
+          aria-label={t("store.trustFilterLabel")}
           value={tierFilter}
           onChange={(e) => setTierFilter(e.target.value)}
           className="rounded-lg border border-hairline bg-surface px-3 py-2 text-xs text-fg-soft focus:border-signal focus:outline-none"
         >
-          <option value="all">Tüm kaynaklar</option>
-          <option value="official">Resmi (Official)</option>
-          <option value="verified_community">Doğrulanmış Topluluk</option>
-          <option value="community">Topluluk</option>
+          <option value="all">{t("store.trustAll")}</option>
+          <option value="official">{t("store.trustOfficial")}</option>
+          <option value="verified_community">{t("store.trustVerified")}</option>
+          <option value="community">{t("store.trustCommunity")}</option>
         </select>
       </div>
 
       {/* Bundles section */}
       {(typeFilter === "all" || typeFilter === "bundle") && bundles.length > 0 && (
         <div className="space-y-3">
-          <h2 className="text-xs font-medium text-fg-2">Tek tıkla kurulabilen paket koleksiyonları (Bundles)</h2>
+          <h2 className="text-xs font-medium text-fg-2">{t("store.bundlesTitle")}</h2>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {bundles.map((b) => (
               <div
@@ -293,7 +295,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
                     <Package className="h-4 w-4 text-signal" strokeWidth={1.5} />
                     <h3 className="text-sm font-medium text-fg">{b.name}</h3>
                     <span className="font-mono text-[11px] text-fg-muted tabular-nums">
-                      {b.package_ids.length} paket
+                      {t("store.pkgCount", { count: b.package_ids.length })}
                     </span>
                   </div>
                   <p className="text-xs text-fg-2">{b.description}</p>
@@ -303,7 +305,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
                   onClick={() => handleInstallBundle(b)}
                   className="shrink-0 rounded-lg border border-strong bg-elevated px-3 py-1.5 text-xs font-medium text-fg hover:bg-white/[0.1] transition-colors duration-150"
                 >
-                  Paketi Kur
+                  {t("store.installBtn")}
                 </button>
               </div>
             ))}
@@ -331,7 +333,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
                     {pkg.installed && (
                       <span className="inline-flex items-center gap-1 rounded border border-ok/30 bg-ok/10 px-1.5 py-0.5 text-[10px] text-ok-fg">
                         <Check className="h-3 w-3" strokeWidth={1.5} />
-                        Kurulu
+                        {t("store.installedBadge")}
                       </span>
                     )}
                   </div>
@@ -343,7 +345,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
               <div className="mt-4 flex items-center justify-between border-t border-soft pt-2.5 text-[11px] text-fg-muted">
                 <span>{pkg.author}</span>
                 <span className="font-mono">
-                  {pkg.trust_tier === "official" ? "Official" : "Verified"}
+                  {pkg.trust_tier === "official" ? t("store.officialBadge") : t("store.verifiedBadge")}
                 </span>
               </div>
             </button>
@@ -370,7 +372,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
                   {selectedPkg.antigravity_compatible && (
                     <span className="inline-flex items-center gap-1 rounded border border-signal/30 bg-signal/10 px-2 py-0.5 text-[11px] text-signal">
                       <ShieldCheck className="h-3 w-3" strokeWidth={1.5} />
-                      Çoklu IDE Uyumlu
+                      {t("store.compatBadge")}
                     </span>
                   )}
                 </div>
@@ -379,7 +381,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
               <button
                 type="button"
                 onClick={() => setSelectedPkg(null)}
-                aria-label="Kapat"
+                aria-label={t("common.closeDialog")}
                 className="rounded p-1 text-fg-muted hover:bg-white/[0.06] hover:text-fg"
               >
                 <X className="h-4 w-4" strokeWidth={1.5} />
@@ -393,18 +395,18 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
                   <span className="font-mono text-fg">{selectedPkg.id}</span>
                 </div>
                 <div>
-                  <span className="text-fg-muted block">Çalışma Türü</span>
+                  <span className="text-fg-muted block">{t("store.executionType")}</span>
                   <span className="font-mono text-fg">{selectedPkg.execution_type}</span>
                 </div>
                 <div>
-                  <span className="text-fg-muted block">Kaynak</span>
+                  <span className="text-fg-muted block">{t("store.source")}</span>
                   <span className="font-mono text-fg">{selectedPkg.source.repo || "builtin"}</span>
                 </div>
               </div>
 
               {previewLoading && (
                 <div className="rounded-lg border border-hairline bg-surface p-6 text-center text-xs text-fg-2">
-                  Güvenlik tarayıcısı ve Markdown önizlemesi çalıştırılıyor...
+                  {t("store.previewRunning")}
                 </div>
               )}
 
@@ -419,7 +421,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
                   <SecurityReportPanel report={previewReport} />
                   {previewReport.preview_markdown && (
                     <div>
-                      <p className="mb-1.5 text-xs font-medium text-fg-2">Markdown Önizleme</p>
+                      <p className="mb-1.5 text-xs font-medium text-fg-2">{t("store.previewTitle")}</p>
                       <pre className="max-h-72 overflow-auto rounded-lg border border-hairline bg-surface p-4 font-mono text-[11px] leading-relaxed text-fg-soft whitespace-pre-wrap">
                         {previewReport.preview_markdown}
                       </pre>
@@ -437,7 +439,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
                   rel="noreferrer"
                   className="inline-flex items-center gap-1.5 text-xs text-fg-2 hover:text-fg"
                 >
-                  Kaynak Sayfası
+                  {t("store.sourcePage")}
                   <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.5} />
                 </a>
               ) : (
@@ -452,7 +454,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
                     className="inline-flex items-center gap-1.5 rounded-lg border border-danger/30 bg-danger/10 px-3.5 py-2 text-xs font-medium text-danger-fg hover:bg-danger/20 transition-colors duration-150"
                   >
                     <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
-                    Kaldır
+                    {t("store.uninstall")}
                   </button>
                 )}
                 <button
@@ -461,7 +463,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
                   onClick={() => handleInstallCatalogPkg(selectedPkg)}
                   className="rounded-lg bg-fg px-4 py-2 text-xs font-medium text-recess hover:bg-white disabled:opacity-50 transition-colors duration-150"
                 >
-                  {selectedPkg.installed ? "Güncelle / Senkronize Et" : "Güvenlik Onayıyla Kur"}
+                  {selectedPkg.installed ? t("store.updateSync") : t("store.installApproved")}
                 </button>
               </div>
             </div>
@@ -475,20 +477,20 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Özel Paket Ekle"
+          aria-label={t("store.addCustom")}
         >
           <div className="w-full max-w-2xl rounded-xl border border-strong bg-sidebar overflow-hidden">
             <div className="flex items-center justify-between border-b border-hairline px-5 py-4">
               <div>
-                <h2 className="text-sm font-medium text-fg">Özel Paket Ekle (Zero-Git)</h2>
+                <h2 className="text-sm font-medium text-fg">{t("store.addModalTitle")}</h2>
                 <p className="text-xs text-fg-2">
-                  GitHub repo/alt klasör URL&apos;si, ham SKILL.md linki veya .zip arşivi — kurulum öncesi otomatik taranır
+                  {t("store.addModalDesc")}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setAddModalOpen(false)}
-                aria-label="Kapat"
+                aria-label={t("common.closeDialog")}
                 className="rounded p-1 text-fg-muted hover:bg-white/[0.06] hover:text-fg"
               >
                 <X className="h-4 w-4" strokeWidth={1.5} />
@@ -498,16 +500,16 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
             <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="sm:col-span-2">
-                  <label htmlFor="store-paket-id-opsiyonel" className="block text-xs text-fg-2 mb-1">Paket ID (opsiyonel)</label>
+                  <label htmlFor="store-paket-id-opsiyonel" className="block text-xs text-fg-2 mb-1">{t("store.pkgIdLabel")}</label>
                   <input id="store-paket-id-opsiyonel"
                     value={customId}
                     onChange={(e) => setCustomId(e.target.value)}
-                    placeholder="örn. my-custom-skill"
+                    placeholder={t("store.pkgIdPlaceholder")}
                     className="w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-xs text-fg focus:border-signal focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label htmlFor="store-paket-turu" className="block text-xs text-fg-2 mb-1">Paket Türü</label>
+                  <label htmlFor="store-paket-turu" className="block text-xs text-fg-2 mb-1">{t("store.pkgTypeLabel")}</label>
                   <select id="store-paket-turu"
                     value={customType}
                     onChange={(e) => setCustomType(e.target.value as "skill" | "tool" | "workflow")}
@@ -521,7 +523,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
               </div>
 
               <div>
-                <label className="block text-xs text-fg-2 mb-1">GitHub veya Raw URL</label>
+                <label className="block text-xs text-fg-2 mb-1">{t("store.urlLabel")}</label>
                 <div className="flex gap-2">
                   <input aria-label="https://github.com/owner/repo/tree/main/skills/my-skill"
                     value={customUrl}
@@ -535,7 +537,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
                     onClick={handleStageUrl}
                     className="rounded-lg border border-strong bg-elevated px-3.5 py-2 text-xs font-medium text-fg hover:bg-white/[0.1] disabled:opacity-50"
                   >
-                    {stageBusy ? "Taranıyor..." : "İndir & Tara"}
+                    {stageBusy ? t("store.scanning") : t("store.downloadScan")}
                   </button>
                 </div>
               </div>
@@ -543,7 +545,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
               <div className="rounded-lg border border-dashed border-strong bg-surface p-4 text-center">
                 <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-fg-soft hover:text-fg">
                   <Upload className="h-4 w-4 text-fg-2" strokeWidth={1.5} />
-                  <span>Veya yerel .zip paketi seçin (taranıp önizlenir)</span>
+                  <span>{t("store.orLocalZip")}</span>
                   <input
                     type="file"
                     accept=".zip"
@@ -571,7 +573,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
                 onClick={() => setAddModalOpen(false)}
                 className="rounded-lg border border-hairline px-3.5 py-2 text-xs text-fg-2 hover:text-fg"
               >
-                Vazgeç
+                {t("common.cancel")}
               </button>
               <button
                 type="button"
@@ -579,7 +581,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
                 onClick={handleCommitStaged}
                 className="rounded-lg bg-fg px-4 py-2 text-xs font-medium text-recess hover:bg-white disabled:opacity-40"
               >
-                Raporu Onayla ve Kur
+                {t("store.confirmInstall")}
               </button>
             </div>
           </div>
@@ -592,10 +594,10 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Özel Kaynak Ekle"
+          aria-label={t("store.addRegistry")}
         >
           <div className="w-full max-w-md rounded-xl border border-strong bg-sidebar p-5 space-y-4">
-            <h2 className="text-sm font-medium text-fg">Özel Registry (catalog.json) Ekle</h2>
+            <h2 className="text-sm font-medium text-fg">{t("store.registryModalTitle")}</h2>
             <input aria-label="https://raw.githubusercontent.com/org/repo/main/registry/catalog.json"
               value={newRegUrl}
               onChange={(e) => setNewRegUrl(e.target.value)}
@@ -608,14 +610,14 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
                 onClick={() => setRegModalOpen(false)}
                 className="rounded-lg border border-hairline px-3 py-1.5 text-xs text-fg-2"
               >
-                Vazgeç
+                {t("common.cancel")}
               </button>
               <button
                 type="button"
                 onClick={handleAddRegistry}
                 className="rounded-lg bg-fg px-3.5 py-1.5 text-xs font-medium text-recess"
               >
-                Kaynağı Bağla
+                {t("store.registryConnect")}
               </button>
             </div>
           </div>

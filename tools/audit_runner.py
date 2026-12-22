@@ -42,6 +42,7 @@ from tools.security_code_auditor import audit_security_code
 from tools.seo_a11y_auditor import audit_seo_a11y
 from tools.skill_token_auditor import audit_skills
 from tools.sql_schema_auditor import audit_sql_schemas
+from tools.systems_safety_auditor import audit_systems_safety
 
 
 def _wrap_frontend_auditor(target: str | Path) -> Dict[str, Any]:
@@ -66,6 +67,7 @@ def _wrap_frontend_auditor(target: str | Path) -> Dict[str, Any]:
 BUILTIN_AUDITORS: Dict[str, Callable[[str | Path], Dict[str, Any]]] = {
     "secret_scanner": lambda t: scan_secrets(t, skip_tests=True),
     "security_code_auditor": lambda t: audit_security_code(t, skip_tests=True),
+    "systems_safety_auditor": lambda t: audit_systems_safety(t, skip_tests=True),
     "dependency_auditor": audit_dependencies,
     "code_quality_auditor": audit_code_quality,
     "sql_schema_auditor": audit_sql_schemas,

@@ -14,6 +14,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { apiFetch } from "../api";
+import { useI18n } from "../i18n/I18nContext";
 import { SecurityReportPanel } from "../components/SecurityReportPanel";
 import type { HubConfig, ReleaseInfo, SecurityReport, SkillSummary } from "../types";
 
@@ -24,6 +25,7 @@ interface Props {
 }
 
 export function SettingsView({ skills, onRefreshAll, onActivity }: Props) {
+  const { t } = useI18n();
   const [cfg, setCfg] = useState<HubConfig | null>(null);
   const [ghRepo, setGhRepo] = useState("");
   const [branch, setBranch] = useState("main");
@@ -75,15 +77,15 @@ export function SettingsView({ skills, onRefreshAll, onActivity }: Props) {
 
   async function handleRecheck() {
     setChecking(true);
-    await onActivity("Sürüm kontrolü yenileniyor", async () => {
+    await onActivity(t("settings.actRechecking"), async () => {
       await loadAll();
-      return "Sürüm ve yedek listesi güncellendi.";
+      return t("settings.actRechecked");
     });
     setChecking(false);
   }
 
   async function handleSaveConfig() {
-    await onActivity("Gelişmiş kaynak ayarları kaydediliyor", async () => {
+    await onActivity(t("settings.actSavingSources"), async () => {
       await apiFetch("/api/config", {
         method: "PUT",
         body: JSON.stringify({
@@ -96,38 +98,38 @@ export function SettingsView({ skills, onRefreshAll, onActivity }: Props) {
       setToken("");
       await loadAll();
       onRefreshAll();
-      return "Kaynak ayarları güncellendi.";
+      return t("settings.actSourcesSaved");
     });
   }
 
   async function handleSelfUpdate() {
-    await onActivity("Güncelleme uygulanıyor", async () => {
+    await onActivity(t("settings.actUpdating"), async () => {
       const res = await apiFetch<{ ok: boolean; old_version?: string; new_version?: string; error?: string }>(
         "/api/updates/apply",
         { method: "POST" },
       );
-      if (!res.ok) throw new Error(res.error || "Güncelleme başarısız");
+      if (!res.ok) throw new Error(res.error || t("settings.actUpdateFailed"));
       await loadAll();
       onRefreshAll();
-      return `v${res.old_version} -> v${res.new_version} güncellendi.`;
+      return t("settings.actUpdated", { old: res.old_version ?? "", new: res.new_version ?? "" });
     });
   }
 
   async function handleRollback(snapshotName: string) {
-    await onActivity(`Geri yükleniyor: ${snapshotName}`, async () => {
+    await onActivity(t("settings.actRollingBack", { name: snapshotName }), async () => {
       await apiFetch("/api/updates/rollback", {
         method: "POST",
         body: JSON.stringify({ snapshot_name: snapshotName }),
       });
       await loadAll();
       onRefreshAll();
-      return "Önceki sürüm geri yüklendi ve bağlı uygulamalar eşitlendi.";
+      return t("settings.actRolledBack");
     });
   }
 
   async function handlePackageExport() {
     if (!packId) return;
-    await onActivity(`Store paketi hazırlanıyor: ${packId}`, async () => {
+    await onActivity(t("settings.actPackaging", { id: packId }), async () => {
       const res = await apiFetch<typeof packResult>("/api/packager/export", {
         method: "POST",
         body: JSON.stringify({
@@ -140,7 +142,7 @@ export function SettingsView({ skills, onRefreshAll, onActivity }: Props) {
         }),
       });
       setPackResult(res);
-      return "catalog.json bloğu ve dağıtım .zip arşivi üretildi.";
+      return t("settings.actPackaged");
     });
   }
 
@@ -171,9 +173,9 @@ export function SettingsView({ skills, onRefreshAll, onActivity }: Props) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-hairline pb-5">
         <div>
-          <h1 className="text-2xl font-medium tracking-tight text-fg">Güncelleme & Ayarlar</h1>
+          <h1 className="text-2xl font-medium tracking-tight text-fg">{t("settings.title")}</h1>
           <p className="mt-1 text-sm text-fg-2">
-            Sürüm durumu, otomatik yedeklerden geri yükleme ve paket paylaşımı
+            {t("settings.subtitle")}
           </p>
         </div>
         <button
@@ -183,7 +185,7 @@ export function SettingsView({ skills, onRefreshAll, onActivity }: Props) {
           className="inline-flex items-center gap-2 rounded-lg border border-strong bg-surface px-3.5 py-2 text-xs font-medium text-fg hover:bg-elevated disabled:opacity-50 transition-colors duration-150"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${checking ? "animate-spin" : ""}`} strokeWidth={1.5} />
-          Güncellemeleri Denetle
+          {t("settings.recheck")}
         </button>
       </div>
 
@@ -193,7 +195,7 @@ export function SettingsView({ skills, onRefreshAll, onActivity }: Props) {
         <section className="rounded-xl border border-hairline bg-surface p-5 flex flex-col justify-between gap-4 lg:col-span-5">
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-medium text-fg">Sürüm & Güncelleme</h2>
+              <h2 className="text-sm font-medium text-fg">{t("settings.versionTitle")}</h2>
               <span
                 className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-xs ${
                   hasUpdate
@@ -202,17 +204,17 @@ export function SettingsView({ skills, onRefreshAll, onActivity }: Props) {
                 }`}
               >
                 <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.5} />
-                {hasUpdate ? `Yeni: v${release?.latest_version}` : "Güncel"}
+                {hasUpdate ? t("settings.newVersion", { version: release?.latest_version ?? "" }) : t("settings.upToDate")}
               </span>
             </div>
 
             <div className="grid grid-cols-2 gap-3 font-mono tabular-nums">
               <div className="rounded-lg border border-soft bg-sidebar p-3">
-                <p className="text-[11px] text-fg-muted">Kurulu Sürüm</p>
+                <p className="text-[11px] text-fg-muted">{t("settings.installedVersion")}</p>
                 <p className="mt-1 text-lg font-medium text-fg">v{release?.local_version ?? "..."}</p>
               </div>
               <div className="rounded-lg border border-soft bg-sidebar p-3">
-                <p className="text-[11px] text-fg-muted">Son Sürüm</p>
+                <p className="text-[11px] text-fg-muted">{t("settings.latestVersion")}</p>
                 <p className={`mt-1 text-lg font-medium ${hasUpdate ? "text-signal" : "text-fg-soft"}`}>
                   v{release?.latest_version ?? "..."}
                 </p>
@@ -227,7 +229,7 @@ export function SettingsView({ skills, onRefreshAll, onActivity }: Props) {
 
             {hasUpdate && release?.changelog && (
               <div className="space-y-1.5">
-                <p className="text-xs text-fg-2">Sürüm Notları</p>
+                <p className="text-xs text-fg-2">{t("settings.releaseNotes")}</p>
                 <pre className="max-h-36 overflow-auto rounded-lg border border-soft bg-sidebar p-3 font-mono text-[11px] text-fg-soft whitespace-pre-wrap">
                   {release.changelog}
                 </pre>
@@ -242,7 +244,7 @@ export function SettingsView({ skills, onRefreshAll, onActivity }: Props) {
             className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-fg px-4 py-2.5 text-xs font-medium text-recess hover:bg-white disabled:cursor-not-allowed disabled:border disabled:border-hairline disabled:bg-elevated disabled:text-fg-muted disabled:hover:bg-elevated transition-colors duration-150"
           >
             <DownloadCloud className="h-4 w-4" strokeWidth={1.5} />
-            {hasUpdate ? "Tek Tıkla Güncelle (Otomatik Yedekli)" : "En Güncel Sürüm Kurulu"}
+            {hasUpdate ? t("settings.updateBtn") : t("settings.currentBtn")}
           </button>
         </section>
 
@@ -251,22 +253,22 @@ export function SettingsView({ skills, onRefreshAll, onActivity }: Props) {
           <div className="flex items-center justify-between border-b border-soft pb-3">
             <div className="flex items-center gap-2">
               <Database className="h-4 w-4 text-fg-2" strokeWidth={1.5} />
-              <h2 className="text-sm font-medium text-fg">Yedekler & Geri Yükleme</h2>
+              <h2 className="text-sm font-medium text-fg">{t("settings.backupsTitle")}</h2>
             </div>
             <span className="font-mono text-xs text-fg-muted tabular-nums">
-              {snapshots.length} anlık görüntü · {dbBackups.length} DB yedeği
+              {t("settings.backupCounts", { snapshots: snapshots.length, dbs: dbBackups.length })}
             </span>
           </div>
 
           {snapshots.length === 0 && dbBackups.length === 0 ? (
             <div className="py-8 text-center text-xs text-fg-2">
-              Güncelleme veya senkronizasyon yapıldığında otomatik yedekler burada listelenir.
+              {t("settings.backupsEmpty")}
             </div>
           ) : (
             <div className="space-y-4">
               {snapshots.length > 0 && (
                 <div className="space-y-1.5">
-                  <p className="text-xs font-medium text-fg-2">Sistem Geri Yükleme Noktaları</p>
+                  <p className="text-xs font-medium text-fg-2">{t("settings.snapshotsTitle")}</p>
                   <div className="max-h-36 overflow-y-auto divide-y divide-soft rounded-lg border border-soft bg-sidebar">
                     {snapshots.map((s) => (
                       <div
@@ -285,7 +287,7 @@ export function SettingsView({ skills, onRefreshAll, onActivity }: Props) {
                           className="inline-flex shrink-0 items-center gap-1 rounded px-2 py-1 text-xs text-signal hover:bg-signal/10 transition-colors duration-150"
                         >
                           <RotateCcw className="h-3 w-3" strokeWidth={1.5} />
-                          Geri Yükle
+                          {t("settings.restore")}
                         </button>
                       </div>
                     ))}
@@ -295,7 +297,7 @@ export function SettingsView({ skills, onRefreshAll, onActivity }: Props) {
 
               {dbBackups.length > 0 && (
                 <div className="space-y-1.5">
-                  <p className="text-xs font-medium text-fg-2">Brain Veritabanı Yedekleri</p>
+                  <p className="text-xs font-medium text-fg-2">{t("settings.dbBackupsTitle")}</p>
                   <div className="max-h-40 overflow-y-auto divide-y divide-soft rounded-lg border border-soft bg-sidebar">
                     {dbBackups.slice(0, 6).map((b) => (
                       <div
@@ -320,9 +322,9 @@ export function SettingsView({ skills, onRefreshAll, onActivity }: Props) {
           <div className="flex items-center gap-2">
             <Share2 className="h-4 w-4 text-signal" strokeWidth={1.5} />
             <div>
-              <h2 className="text-sm font-medium text-fg">Store&apos;a Gönder / Paketle</h2>
+              <h2 className="text-sm font-medium text-fg">{t("settings.packTitle")}</h2>
               <p className="text-xs text-fg-2">
-                Kendi skill veya aracını güvenlik taramasından geçirip paylaşılabilir .zip ve katalog bloğu üret
+                {t("settings.packSubtitle")}
               </p>
             </div>
           </div>
@@ -330,7 +332,7 @@ export function SettingsView({ skills, onRefreshAll, onActivity }: Props) {
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <div>
-            <label htmlFor="pack-type" className="mb-1 block text-xs text-fg-2">Tür</label>
+            <label htmlFor="pack-type" className="mb-1 block text-xs text-fg-2">{t("settings.packType")}</label>
             <select
               id="pack-type"
               value={packType}
@@ -344,7 +346,7 @@ export function SettingsView({ skills, onRefreshAll, onActivity }: Props) {
 
           <div>
             <label htmlFor="pack-id" className="mb-1 block text-xs text-fg-2">
-              {packType === "skill" ? "Skill" : "Tool ID"}
+              {packType === "skill" ? t("settings.packSkillId") : t("settings.packToolId")}
             </label>
             {packType === "skill" ? (
               <select
@@ -364,25 +366,25 @@ export function SettingsView({ skills, onRefreshAll, onActivity }: Props) {
                 id="pack-id"
                 value={packId}
                 onChange={(e) => setPackId(e.target.value)}
-                placeholder="örn. frontend-auditor"
+                placeholder={t("settings.packIdPlaceholder")}
                 className="w-full rounded-lg border border-hairline bg-sidebar px-3 py-2 font-mono text-xs text-fg"
               />
             )}
           </div>
 
           <div>
-            <label htmlFor="pack-author" className="mb-1 block text-xs text-fg-2">Yazar</label>
+            <label htmlFor="pack-author" className="mb-1 block text-xs text-fg-2">{t("settings.packAuthor")}</label>
             <input
               id="pack-author"
               value={packAuthor}
               onChange={(e) => setPackAuthor(e.target.value)}
-              placeholder="Adınız veya GitHub kullanıcı adı"
+              placeholder={t("settings.packAuthorPlaceholder")}
               className="w-full rounded-lg border border-hairline bg-sidebar px-3 py-2 text-xs text-fg"
             />
           </div>
 
           <div>
-            <label htmlFor="pack-license" className="mb-1 block text-xs text-fg-2">Lisans</label>
+            <label htmlFor="pack-license" className="mb-1 block text-xs text-fg-2">{t("settings.packLicense")}</label>
             <select
               id="pack-license"
               value={packLicense}
@@ -402,18 +404,18 @@ export function SettingsView({ skills, onRefreshAll, onActivity }: Props) {
               onClick={handlePackageExport}
               className="w-full rounded-lg bg-fg px-3.5 py-2 text-xs font-medium text-recess hover:bg-white transition-colors duration-150"
             >
-              Doğrula & Paketle
+              {t("settings.packValidate")}
             </button>
           </div>
         </div>
 
         <div>
-          <label htmlFor="pack-desc" className="mb-1 block text-xs text-fg-2">Kısa Açıklama (opsiyonel)</label>
+          <label htmlFor="pack-desc" className="mb-1 block text-xs text-fg-2">{t("settings.packDescLabel")}</label>
           <input
             id="pack-desc"
             value={packDesc}
             onChange={(e) => setPackDesc(e.target.value)}
-            placeholder="Bu paketin ne yaptığını tek cümlede özetleyin"
+            placeholder={t("settings.packDescPlaceholder")}
             className="w-full rounded-lg border border-hairline bg-sidebar px-3 py-2 text-xs text-fg"
           />
         </div>
@@ -423,7 +425,7 @@ export function SettingsView({ skills, onRefreshAll, onActivity }: Props) {
             <SecurityReportPanel report={packResult.security} />
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-medium text-fg-2">
-                registry/catalog.json için hazır PR bloğu
+                {t("settings.packReady")}
               </span>
               <div className="flex gap-2">
                 <button
@@ -436,7 +438,7 @@ export function SettingsView({ skills, onRefreshAll, onActivity }: Props) {
                   ) : (
                     <Copy className="h-3.5 w-3.5" strokeWidth={1.5} />
                   )}
-                  {copiedJson ? "Kopyalandı" : "JSON Kopyala"}
+                  {copiedJson ? t("settings.copied") : t("settings.copyJson")}
                 </button>
                 <button
                   type="button"
@@ -444,7 +446,7 @@ export function SettingsView({ skills, onRefreshAll, onActivity }: Props) {
                   className="inline-flex items-center gap-1.5 rounded-lg bg-fg px-3 py-1.5 text-xs font-medium text-recess hover:bg-white transition-colors duration-150"
                 >
                   <Download className="h-3.5 w-3.5" strokeWidth={1.5} />
-                  {packResult.zip_filename} İndir
+                  {packResult.zip_filename} {t("settings.download")}
                 </button>
               </div>
             </div>
@@ -465,7 +467,7 @@ export function SettingsView({ skills, onRefreshAll, onActivity }: Props) {
         >
           <span className="inline-flex items-center gap-2">
             <SlidersHorizontal className="h-3.5 w-3.5 text-fg-muted" strokeWidth={1.5} />
-            Gelişmiş Kaynak Ayarları (Özel GitHub Deposu, Token & Ek Registry)
+            {t("settings.advancedTitle")}
           </span>
           <ChevronDown
             className={`h-4 w-4 text-fg-muted transition-transform duration-150 ${advancedOpen ? "rotate-180" : ""}`}
@@ -478,7 +480,7 @@ export function SettingsView({ skills, onRefreshAll, onActivity }: Props) {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="sm:col-span-2">
                 <label htmlFor="adv-gh-repo" className="mb-1 block text-xs text-fg-2">
-                  GitHub Repo (owner/repo)
+                  {t("settings.ghRepo")}
                 </label>
                 <input
                   id="adv-gh-repo"
@@ -490,7 +492,7 @@ export function SettingsView({ skills, onRefreshAll, onActivity }: Props) {
               </div>
               <div>
                 <label htmlFor="adv-branch" className="mb-1 block text-xs text-fg-2">
-                  Branch
+                  {t("settings.branch")}
                 </label>
                 <input
                   id="adv-branch"
@@ -503,22 +505,22 @@ export function SettingsView({ skills, onRefreshAll, onActivity }: Props) {
 
             <div>
               <label htmlFor="adv-token" className="mb-1 block text-xs text-fg-2">
-                GitHub Token (opsiyonel — API limitini artırmak için){" "}
-                {cfg?.has_github_token && <span className="text-ok-fg">(kayıtlı)</span>}
+                {t("settings.tokenLabel")}{" "}
+                {cfg?.has_github_token && <span className="text-ok-fg">{t("settings.tokenSaved")}</span>}
               </label>
               <input
                 id="adv-token"
                 type="password"
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
-                placeholder={cfg?.has_github_token ? "Değiştirmek için yeni token girin" : "ghp_..."}
+                placeholder={cfg?.has_github_token ? t("settings.tokenPlaceholderSaved") : "ghp_..."}
                 className="w-full rounded-lg border border-hairline bg-sidebar px-3 py-2 font-mono text-xs text-fg"
               />
             </div>
 
             <div>
               <label htmlFor="adv-regs" className="mb-1 block text-xs text-fg-2">
-                Ek Registry URL&apos;leri (satır başına bir catalog.json)
+                {t("settings.registriesLabel")}
               </label>
               <textarea
                 id="adv-regs"
@@ -536,7 +538,7 @@ export function SettingsView({ skills, onRefreshAll, onActivity }: Props) {
               className="inline-flex items-center gap-1.5 rounded-lg border border-strong bg-elevated px-4 py-2 text-xs font-medium text-fg hover:bg-white/[0.08] transition-colors duration-150"
             >
               <Save className="h-3.5 w-3.5" strokeWidth={1.5} />
-              Kaynak Ayarlarını Kaydet
+              {t("settings.saveSources")}
             </button>
           </div>
         )}

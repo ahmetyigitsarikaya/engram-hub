@@ -1,4 +1,5 @@
 import { AlertTriangle, CheckCircle2, FileCode2, ShieldAlert, ShieldCheck } from "lucide-react";
+import { useI18n } from "../i18n/I18nContext";
 import type { SecurityReport } from "../types";
 
 interface Props {
@@ -6,6 +7,7 @@ interface Props {
 }
 
 export function SecurityReportPanel({ report }: Props) {
+  const { t } = useI18n();
   const badgeClasses =
     report.risk_level === "SAFE"
       ? "border-ok/30 bg-ok/10 text-ok-fg"
@@ -28,15 +30,15 @@ export function SecurityReportPanel({ report }: Props) {
           <span>{report.badge}</span>
         </div>
         <div className="flex items-center gap-4 font-mono text-xs text-fg-2 tabular-nums">
-          <span>Risk skoru: {report.risk_score}/100</span>
-          <span>Taranan dosya: {report.files_scanned}</span>
+          <span>{t("security.riskScore", { score: report.risk_score })}</span>
+          <span>{t("security.filesScanned", { count: report.files_scanned })}</span>
         </div>
       </div>
 
       {report.findings.length === 0 ? (
         <div className="flex items-center gap-2 rounded-md border border-soft bg-elevated px-3 py-2.5 text-xs text-fg-2">
           <CheckCircle2 className="h-4 w-4 text-ok shrink-0" strokeWidth={1.5} />
-          <span>Prompt injection, gizli Unicode veya tehlikeli kod çağrısı tespit edilmedi.</span>
+          <span>{t("security.clean")}</span>
         </div>
       ) : (
         <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
@@ -75,7 +77,7 @@ export function SecurityReportPanel({ report }: Props) {
 
       {report.file_tree.length > 0 && (
         <div>
-          <p className="text-xs font-medium text-fg-2 mb-1.5">Dosya ağacı</p>
+          <p className="text-xs font-medium text-fg-2 mb-1.5">{t("security.fileTree")}</p>
           <div className="max-h-28 overflow-y-auto rounded-md border border-soft bg-sidebar p-2 font-mono text-[11px] text-fg-2 space-y-0.5">
             {report.file_tree.map((f) => (
               <div key={f}>{f}</div>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Copy, Download, Link2, Network, Plus, Search, Trash2, Upload, X } from "lucide-react";
 import { apiFetch } from "../api";
+import { useI18n } from "../i18n/I18nContext";
 import type { GraphData, MemoryItem } from "../types";
 
 const CATEGORIES = [
@@ -23,6 +24,7 @@ interface Props {
 }
 
 export function BrainView({ initialQuery = "", onRefreshOverview, onActivity }: Props) {
+  const { t } = useI18n();
   const [viewMode, setViewMode] = useState<"list" | "graph">("list");
   const [query, setQuery] = useState(initialQuery);
   const [catFilter, setCatFilter] = useState("");
@@ -94,7 +96,7 @@ export function BrainView({ initialQuery = "", onRefreshOverview, onActivity }: 
       code_snippet: fCode,
       tags: fTags.split(",").map((t) => t.trim()).filter(Boolean),
     };
-    await onActivity(editId ? "Hafıza kaydı güncelleniyor" : "Yeni hafıza kaydı ekleniyor", async () => {
+    await onActivity(editId ? t("brain.actSavingEdit") : t("brain.actSavingNew"), async () => {
       if (editId) {
         await apiFetch(`/api/brain/memories/${editId}`, { method: "PUT", body: JSON.stringify(payload) });
       } else {
@@ -103,23 +105,23 @@ export function BrainView({ initialQuery = "", onRefreshOverview, onActivity }: 
       setModalOpen(false);
       await loadMemories();
       onRefreshOverview();
-      return "Brain veritabanı güncellendi.";
+      return t("brain.actSaved");
     });
   }
 
   async function handleDelete(id: number) {
-    await onActivity(`Hafıza #${id} siliniyor`, async () => {
+    await onActivity(t("brain.actDeleting", { id }), async () => {
       await apiFetch(`/api/brain/memories/${id}`, { method: "DELETE" });
       if (selected?.id === id) setSelected(null);
       await loadMemories();
       onRefreshOverview();
-      return "Kayıt silindi.";
+      return t("brain.actDeleted");
     });
   }
 
   async function handleAddLink() {
     if (!selected || !linkTargetId) return;
-    await onActivity("İlişki bağlantısı kuruluyor", async () => {
+    await onActivity(t("brain.actLinking"), async () => {
       await apiFetch("/api/brain/links", {
         method: "POST",
         body: JSON.stringify({
@@ -135,7 +137,7 @@ export function BrainView({ initialQuery = "", onRefreshOverview, onActivity }: 
       const refreshed = await apiFetch<MemoryItem>(`/api/brain/memories/${selected.id}`);
       setSelected(refreshed);
       onRefreshOverview();
-      return "memory_links bağlantısı eklendi.";
+      return t("brain.actLinked");
     });
   }
 
@@ -151,7 +153,7 @@ export function BrainView({ initialQuery = "", onRefreshOverview, onActivity }: 
   }
 
   async function handleImport(file: File) {
-    await onActivity("JSON yedek içe aktarılıyor", async () => {
+    await onActivity(t("brain.actImporting"), async () => {
       const parsed = JSON.parse(await file.text());
       const res = await apiFetch<{ created: number; updated: number; links_imported: number }>(
         "/api/brain/import",
@@ -159,7 +161,7 @@ export function BrainView({ initialQuery = "", onRefreshOverview, onActivity }: 
       );
       await loadMemories();
       onRefreshOverview();
-      return `${res.created} yeni, ${res.updated} güncellendi, ${res.links_imported} bağlantı aktarıldı.`;
+      return t("brain.actImported", { created: res.created, updated: res.updated, links: res.links_imported });
     });
   }
 
@@ -186,9 +188,9 @@ export function BrainView({ initialQuery = "", onRefreshOverview, onActivity }: 
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-hairline pb-5">
         <div>
-          <h1 className="text-2xl font-medium tracking-tight text-fg">Brain Hafıza Gezgini</h1>
+          <h1 className="text-2xl font-medium tracking-tight text-fg">{t("brain.title")}</h1>
           <p className="mt-1 text-sm text-fg-2">
-            SQLite + FTS5 (TR/EN normalize) çapraz proje hafızası ve memory_links ilişki grafiği
+            {t("brain.subtitle")}
           </p>
         </div>
 
@@ -201,7 +203,7 @@ export function BrainView({ initialQuery = "", onRefreshOverview, onActivity }: 
                 viewMode === "list" ? "bg-elevated text-fg" : "text-fg-2"
               }`}
             >
-              Liste ({memories.length})
+              {t("brain.listTab", { count: memories.length })}
             </button>
             <button
               type="button"
@@ -211,7 +213,7 @@ export function BrainView({ initialQuery = "", onRefreshOverview, onActivity }: 
               }`}
             >
               <Network className="h-3.5 w-3.5" strokeWidth={1.5} />
-              İlişki Grafiği ({graph.edges.length})
+              {t("brain.graphTab", { count: graph.edges.length })}
             </button>
           </div>
 
@@ -221,7 +223,7 @@ export function BrainView({ initialQuery = "", onRefreshOverview, onActivity }: 
             className="inline-flex items-center gap-1.5 rounded-lg bg-fg px-3.5 py-2 text-xs font-medium text-recess hover:bg-white"
           >
             <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
-            Yeni Kayıt
+            {t("brain.newRecord")}
           </button>
 
           <button
@@ -230,12 +232,12 @@ export function BrainView({ initialQuery = "", onRefreshOverview, onActivity }: 
             className="inline-flex items-center gap-1.5 rounded-lg border border-strong bg-surface px-3 py-2 text-xs text-fg-soft hover:bg-elevated"
           >
             <Download className="h-3.5 w-3.5" strokeWidth={1.5} />
-            Yedekle
+            {t("brain.backup")}
           </button>
 
           <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-strong bg-surface px-3 py-2 text-xs text-fg-soft hover:bg-elevated">
             <Upload className="h-3.5 w-3.5" strokeWidth={1.5} />
-            İçe Aktar
+            {t("brain.import")}
             <input
               type="file"
               accept=".json"
@@ -253,18 +255,18 @@ export function BrainView({ initialQuery = "", onRefreshOverview, onActivity }: 
       <div className="flex flex-wrap gap-2">
         <div className="relative flex-1 min-w-[220px]">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-fg-muted" strokeWidth={1.5} />
-          <input aria-label="FTS5 ara (Türkçe/İngilizce, parçalı eşleşme — örn. tasarim, auth)..."
+          <input aria-label={t("brain.searchLabel")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") loadMemories(query, catFilter);
             }}
-            placeholder="FTS5 ara (Türkçe/İngilizce, parçalı eşleşme — örn. tasarim, auth)..."
+            placeholder={t("brain.searchPlaceholder")}
             className="w-full rounded-lg border border-hairline bg-surface py-2 pl-9 pr-3 text-xs text-fg focus:border-signal focus:outline-none"
           />
         </div>
         <select
-          aria-label="Kategori filtresi"
+          aria-label={t("brain.categoryLabel")}
           value={catFilter}
           onChange={(e) => {
             setCatFilter(e.target.value);
@@ -272,7 +274,7 @@ export function BrainView({ initialQuery = "", onRefreshOverview, onActivity }: 
           }}
           className="rounded-lg border border-hairline bg-surface px-3 py-2 text-xs text-fg-soft"
         >
-          <option value="">Tüm kategoriler</option>
+          <option value="">{t("brain.allCategories")}</option>
           {CATEGORIES.map((c) => (
             <option key={c} value={c}>
               {c}
@@ -284,7 +286,7 @@ export function BrainView({ initialQuery = "", onRefreshOverview, onActivity }: 
           onClick={() => loadMemories(query, catFilter)}
           className="rounded-lg border border-strong bg-elevated px-4 py-2 text-xs text-fg hover:bg-white/[0.1]"
         >
-          Ara
+          {t("brain.searchBtn")}
         </button>
       </div>
 
@@ -293,14 +295,14 @@ export function BrainView({ initialQuery = "", onRefreshOverview, onActivity }: 
           <div className="rounded-xl border border-hairline bg-sidebar p-4 lg:col-span-8">
             {graph.nodes.length === 0 ? (
               <div className="flex h-80 items-center justify-center text-xs text-fg-muted">
-                Henüz hafıza düğümü yok. Yeni kayıt ekleyip memory_links ile bağlayın.
+                {t("brain.graphEmpty")}
               </div>
             ) : (
               <svg
                 viewBox={`0 0 ${graphLayout.w} ${graphLayout.h}`}
                 className="h-[420px] w-full"
                 role="img"
-                aria-label="Brain hafıza ilişki grafiği"
+                aria-label={t("brain.graphAria")}
               >
                 {graph.edges.map((e, i) => {
                   const s = graphLayout.pos.get(e.source_id);
@@ -379,9 +381,9 @@ export function BrainView({ initialQuery = "", onRefreshOverview, onActivity }: 
           </div>
 
           <div className="rounded-xl border border-hairline bg-surface p-4 space-y-4 lg:col-span-4">
-            <h2 className="text-sm font-medium text-fg">Düğüm & Bağlantı Yönetimi</h2>
+            <h2 className="text-sm font-medium text-fg">{t("brain.nodePanelTitle")}</h2>
             {!selected ? (
-              <p className="text-xs text-fg-muted">İncelemek veya yeni bağlantı eklemek için grafikten bir düğüm seçin.</p>
+              <p className="text-xs text-fg-muted">{t("brain.nodePanelEmpty")}</p>
             ) : (
               <div className="space-y-3 text-xs">
                 <div>
@@ -393,15 +395,15 @@ export function BrainView({ initialQuery = "", onRefreshOverview, onActivity }: 
                 <div className="border-t border-hairline pt-3 space-y-2">
                   <p className="font-medium text-fg-soft flex items-center gap-1.5">
                     <Link2 className="h-3.5 w-3.5" strokeWidth={1.5} />
-                    Yeni İlişki Ekle
+                    {t("brain.newLinkTitle")}
                   </p>
                   <select
-                    aria-label="Hedef hafıza"
+                    aria-label={t("brain.targetLabel")}
                     value={linkTargetId}
                     onChange={(e) => setLinkTargetId(e.target.value)}
                     className="w-full rounded-lg border border-hairline bg-sidebar px-2.5 py-1.5 text-xs text-fg"
                   >
-                    <option value="">Hedef kayıt seçin...</option>
+                    <option value="">{t("brain.targetPlaceholder")}</option>
                     {graph.nodes
                       .filter((n) => n.id !== selected.id)
                       .map((n) => (
@@ -411,7 +413,7 @@ export function BrainView({ initialQuery = "", onRefreshOverview, onActivity }: 
                       ))}
                   </select>
                   <select
-                    aria-label="İlişki türü"
+                    aria-label={t("brain.relationLabel")}
                     value={linkRelation}
                     onChange={(e) => setLinkRelation(e.target.value)}
                     className="w-full rounded-lg border border-hairline bg-sidebar px-2.5 py-1.5 font-mono text-xs text-fg"
@@ -422,10 +424,10 @@ export function BrainView({ initialQuery = "", onRefreshOverview, onActivity }: 
                       </option>
                     ))}
                   </select>
-                  <input aria-label="İlişki notu (opsiyonel)"
+                  <input aria-label={t("brain.noteLabel")}
                     value={linkNote}
                     onChange={(e) => setLinkNote(e.target.value)}
-                    placeholder="İlişki notu (opsiyonel)"
+                    placeholder={t("brain.noteLabel")}
                     className="w-full rounded-lg border border-hairline bg-sidebar px-2.5 py-1.5 text-xs text-fg"
                   />
                   <button
@@ -434,7 +436,7 @@ export function BrainView({ initialQuery = "", onRefreshOverview, onActivity }: 
                     onClick={handleAddLink}
                     className="w-full rounded-lg bg-fg py-1.5 text-xs font-medium text-recess disabled:opacity-40"
                   >
-                    Bağlantı Oluştur
+                    {t("brain.createLink")}
                   </button>
                 </div>
               </div>
@@ -446,7 +448,7 @@ export function BrainView({ initialQuery = "", onRefreshOverview, onActivity }: 
           <div className="space-y-2 lg:col-span-5 max-h-[65vh] overflow-y-auto pr-1">
             {memories.length === 0 ? (
               <div className="rounded-xl border border-hairline bg-surface p-8 text-center text-xs text-fg-muted">
-                Hafızada eşleşen kayıt yok. Yeni kayıt ekleyebilir veya JSON yedek içe aktarabilirsiniz.
+                {t("brain.emptyList")}
               </div>
             ) : (
               memories.map((m) => (
@@ -474,7 +476,7 @@ export function BrainView({ initialQuery = "", onRefreshOverview, onActivity }: 
           <div className="rounded-xl border border-hairline bg-surface p-5 lg:col-span-7">
             {!selected ? (
               <div className="flex h-64 items-center justify-center text-xs text-fg-muted">
-                Detayları, kod parçasını ve bağlantıları görmek için soldan bir kayıt seçin.
+                {t("brain.selectPrompt")}
               </div>
             ) : (
               <div className="space-y-4">
@@ -495,12 +497,12 @@ export function BrainView({ initialQuery = "", onRefreshOverview, onActivity }: 
                       onClick={() => openCreateModal(selected)}
                       className="rounded-lg border border-hairline px-2.5 py-1.5 text-xs text-fg-soft hover:bg-white/[0.06]"
                     >
-                      Düzenle
+                      {t("brain.edit")}
                     </button>
                     <button
                       type="button"
                       onClick={() => handleDelete(selected.id)}
-                      aria-label="Sil"
+                      aria-label={t("brain.deleteAria")}
                       className="rounded-lg border border-danger/30 p-1.5 text-danger-fg hover:bg-danger/15"
                     >
                       <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -516,14 +518,14 @@ export function BrainView({ initialQuery = "", onRefreshOverview, onActivity }: 
                 {selected.code_snippet && (
                   <div>
                     <div className="mb-1.5 flex items-center justify-between">
-                      <span className="text-xs font-medium text-fg-2">Kod Parçası</span>
+                      <span className="text-xs font-medium text-fg-2">{t("brain.codeSnippet")}</span>
                       <button
                         type="button"
                         onClick={() => navigator.clipboard.writeText(selected.code_snippet)}
                         className="inline-flex items-center gap-1 text-xs text-signal hover:underline"
                       >
                         <Copy className="h-3 w-3" strokeWidth={1.5} />
-                        Kopyala
+                        {t("brain.copy")}
                       </button>
                     </div>
                     <pre className="max-h-56 overflow-auto rounded-lg border border-soft bg-sidebar p-3.5 font-mono text-[11px] text-fg-soft">
@@ -556,27 +558,27 @@ export function BrainView({ initialQuery = "", onRefreshOverview, onActivity }: 
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Hafıza Kaydı"
+          aria-label={t("brain.modalAria")}
         >
           <div className="w-full max-w-xl rounded-xl border border-strong bg-sidebar overflow-hidden">
             <div className="flex items-center justify-between border-b border-hairline px-5 py-4">
               <h2 className="text-sm font-medium text-fg">
-                {editId ? `Kayıt Düzenle (#${editId})` : "Yeni Hafıza Kaydı"}
+                {editId ? t("brain.modalEditTitle", { id: editId }) : t("brain.modalNewTitle")}
               </h2>
-              <button type="button" onClick={() => setModalOpen(false)} aria-label="Kapat" className="text-fg-muted">
+              <button type="button" onClick={() => setModalOpen(false)} aria-label={t("common.closeDialog")} className="text-fg-muted">
                 <X className="h-4 w-4" strokeWidth={1.5} />
               </button>
             </div>
             <div className="p-5 space-y-3 max-h-[75vh] overflow-y-auto">
               <div className="grid grid-cols-2 gap-3">
-                <input aria-label="Proje adı"
+                <input aria-label={t("brain.projectLabel")}
                   value={fProject}
                   onChange={(e) => setFProject(e.target.value)}
-                  placeholder="Proje adı"
+                  placeholder={t("brain.projectLabel")}
                   className="rounded-lg border border-hairline bg-surface px-3 py-2 text-xs text-fg"
                 />
                 <select
-                  aria-label="Kategori"
+                  aria-label={t("brain.categoryLabel")}
                   value={fCategory}
                   onChange={(e) => setFCategory(e.target.value)}
                   className="rounded-lg border border-hairline bg-surface px-3 py-2 text-xs text-fg"
@@ -588,36 +590,36 @@ export function BrainView({ initialQuery = "", onRefreshOverview, onActivity }: 
                   ))}
                 </select>
               </div>
-              <input aria-label="Başlık"
+              <input aria-label={t("brain.titleLabel")}
                 value={fTitle}
                 onChange={(e) => setFTitle(e.target.value)}
-                placeholder="Başlık"
+                placeholder={t("brain.titleLabel")}
                 className="w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-xs text-fg"
               />
-              <input aria-label="Kısa özet (1-2 cümle)"
+              <input aria-label={t("brain.summaryLabel")}
                 value={fSummary}
                 onChange={(e) => setFSummary(e.target.value)}
-                placeholder="Kısa özet (1-2 cümle)"
+                placeholder={t("brain.summaryLabel")}
                 className="w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-xs text-fg"
               />
-              <textarea aria-label="Detaylı açıklama veya mimari karar"
+              <textarea aria-label={t("brain.contentLabel")}
                 rows={3}
                 value={fContent}
                 onChange={(e) => setFContent(e.target.value)}
-                placeholder="Detaylı açıklama veya mimari karar"
+                placeholder={t("brain.contentLabel")}
                 className="w-full rounded-lg border border-hairline bg-surface p-3 text-xs text-fg"
               />
-              <textarea aria-label="Kod parçası (opsiyonel)"
+              <textarea aria-label={t("brain.codeLabel")}
                 rows={4}
                 value={fCode}
                 onChange={(e) => setFCode(e.target.value)}
-                placeholder="Kod parçası (opsiyonel)"
+                placeholder={t("brain.codeLabel")}
                 className="w-full rounded-lg border border-hairline bg-surface p-3 font-mono text-xs text-fg"
               />
-              <input aria-label="Etiketler (virgülle: dark-mode, fastapi, tasarim)"
+              <input aria-label={t("brain.tagsLabel")}
                 value={fTags}
                 onChange={(e) => setFTags(e.target.value)}
-                placeholder="Etiketler (virgülle: dark-mode, fastapi, tasarim)"
+                placeholder={t("brain.tagsLabel")}
                 className="w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-xs text-fg"
               />
             </div>
@@ -627,14 +629,14 @@ export function BrainView({ initialQuery = "", onRefreshOverview, onActivity }: 
                 onClick={() => setModalOpen(false)}
                 className="rounded-lg border border-hairline px-3.5 py-2 text-xs text-fg-2"
               >
-                Vazgeç
+                {t("common.cancel")}
               </button>
               <button
                 type="button"
                 onClick={handleSaveMemory}
                 className="rounded-lg bg-fg px-4 py-2 text-xs font-medium text-recess"
               >
-                Kaydet
+                {t("common.save")}
               </button>
             </div>
           </div>

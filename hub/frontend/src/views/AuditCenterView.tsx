@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Download, GitBranch, Layers, Play, ShieldAlert, Sparkles } from "lucide-react";
 import { apiFetch } from "../api";
+import { useI18n } from "../i18n/I18nContext";
 
 interface AuditFinding {
   id: string;
@@ -59,6 +60,7 @@ interface Props {
 }
 
 export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) {
+  const { t } = useI18n();
   const [targetPath, setTargetPath] = useState(repoRoot || ".");
   const [mode, setMode] = useState<"quick" | "full">("quick");
   const [availableAuditors, setAvailableAuditors] = useState<string[]>([]);
@@ -98,7 +100,7 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
 
   async function runAuditNow() {
     setBusy(true);
-    await onActivity(`Denetim çalıştırılıyor (${selectedAuditors.length ? "özel" : mode})`, async () => {
+    await onActivity(t("audit.actRunning", { scope: selectedAuditors.length ? t("audit.scopeCustom") : mode }), async () => {
       const res = await apiFetch<{ report: AuditReport }>("/api/audit/run", {
         method: "POST",
         body: JSON.stringify({
@@ -111,7 +113,7 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
       });
       setReport(res.report);
       await loadMeta();
-      return `Skor: ${res.report.score}/100 (${res.report.findings.length} bulgu)`;
+      return t("audit.actResult", { score: res.report.score, count: res.report.findings.length });
     });
     setBusy(false);
   }
@@ -139,46 +141,46 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
   }
 
   async function handleRecommend() {
-    await onActivity("Yığın & profil önerisi hesaplanıyor", async () => {
+    await onActivity(t("audit.actRecommending"), async () => {
       const res = await apiFetch<RecommendResult>("/api/recommend", {
         method: "POST",
         body: JSON.stringify({ target_path: targetPath }),
       });
       setRecommendation(res);
-      return `Önerilen profil: ${res.recommended_profile}`;
+      return t("audit.actRecommended", { profile: res.recommended_profile });
     });
   }
 
   async function handleActivateProfile(name: string) {
-    await onActivity(`Profil aktif ediliyor: ${name}`, async () => {
+    await onActivity(t("audit.actActivating", { name }), async () => {
       await apiFetch("/api/profiles/activate", {
         method: "POST",
         body: JSON.stringify({ profile: name }),
       });
       setActiveProfile(name);
       onRefreshCore();
-      return `${name} profili bağlı uygulamalarla eşitlendi.`;
+      return t("audit.actActivated", { name });
     });
   }
 
   async function handleIdeExport() {
     const dest = exportDir.trim() || targetPath;
-    await onActivity(`${exportIde} için kurallar dışa aktarılıyor`, async () => {
+    await onActivity(t("audit.actExporting", { ide: exportIde }), async () => {
       const res = await apiFetch<{ skills_exported: number; files_written: number }>("/api/ide/export", {
         method: "POST",
         body: JSON.stringify({ target_path: dest, ide: exportIde, profile: activeProfile }),
       });
-      return `${res.skills_exported} skill (${res.files_written} dosya) üretildi.`;
+      return t("audit.actExported", { skills: res.skills_exported, files: res.files_written });
     });
   }
 
   async function handleHook(action: "install" | "uninstall") {
-    await onActivity(`Git pre-commit hook (${action})`, async () => {
+    await onActivity(t("audit.actHook", { action }), async () => {
       await apiFetch("/api/hooks/manage", {
         method: "POST",
         body: JSON.stringify({ target_path: targetPath, action }),
       });
-      return action === "install" ? "Pre-commit güvenlik kancası kuruldu." : "Pre-commit kancası kaldırıldı.";
+      return action === "install" ? t("audit.actHookInstalled") : t("audit.actHookRemoved");
     });
   }
 
@@ -198,29 +200,29 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
   return (
     <div className="space-y-6">
       <div className="border-b border-hairline pb-5">
-        <h1 className="text-2xl font-medium tracking-tight text-fg">Audit Center & Profiller</h1>
+        <h1 className="text-2xl font-medium tracking-tight text-fg">{t("audit.title")}</h1>
         <p className="mt-1 text-sm text-fg-2">
-          Çok dilli statik denetleyiciler (JSON / Markdown / SARIF), akıllı profil önerici, IDE dışa aktarım ve Git kancaları
+          {t("audit.subtitle")}
         </p>
       </div>
 
       {/* Runner Controls */}
       <div className="rounded-xl border border-hairline bg-surface p-5 space-y-4">
         <div className="flex flex-wrap gap-2">
-          <input aria-label="Denetlenecek proje klasörü yolu"
+          <input aria-label={t("audit.pathLabel")}
             value={targetPath}
             onChange={(e) => setTargetPath(e.target.value)}
-            placeholder="Denetlenecek proje klasörü yolu"
+            placeholder={t("audit.pathLabel")}
             className="flex-1 min-w-[260px] rounded-lg border border-hairline bg-sidebar px-3 py-2 font-mono text-xs text-fg"
           />
           <select
-            aria-label="Denetim modu"
+            aria-label={t("audit.modeLabel")}
             value={mode}
             onChange={(e) => setMode(e.target.value as "quick" | "full")}
             className="rounded-lg border border-hairline bg-sidebar px-3 py-2 text-xs text-fg"
           >
-            <option value="quick">Hızlı (Quick)</option>
-            <option value="full">Tam (Full)</option>
+            <option value="quick">{t("audit.modeQuick")}</option>
+            <option value="full">{t("audit.modeFull")}</option>
           </select>
           <button
             type="button"
@@ -229,7 +231,7 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
             className="inline-flex items-center gap-1.5 rounded-lg bg-fg px-4 py-2 text-xs font-medium text-recess hover:bg-white disabled:opacity-50"
           >
             <Play className="h-3.5 w-3.5" strokeWidth={1.5} />
-            Denetimi Başlat
+            {t("audit.runBtn")}
           </button>
           <button
             type="button"
@@ -237,7 +239,7 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
             className="inline-flex items-center gap-1.5 rounded-lg border border-strong bg-elevated px-3.5 py-2 text-xs font-medium text-signal hover:bg-white/[0.1]"
           >
             <Sparkles className="h-3.5 w-3.5" strokeWidth={1.5} />
-            Yığın & Profil Öner
+            {t("audit.recommendBtn")}
           </button>
         </div>
 
@@ -265,10 +267,10 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-signal/30 bg-signal/10 p-3 text-xs">
             <div>
               <span className="font-medium text-fg">
-                Önerilen Profil: <span className="font-mono text-signal">{recommendation.recommended_profile}</span>
+                {t("audit.recommendedProfile")} <span className="font-mono text-signal">{recommendation.recommended_profile}</span>
               </span>
               <span className="ml-2 text-fg-soft">
-                ({recommendation.detected_stack.join(", ") || "Genel"}) · {recommendation.recommended_skills.length} skill
+                ({recommendation.detected_stack.join(", ") || t("audit.genericStack")}) · {recommendation.recommended_skills.length} skill
               </span>
             </div>
             <button
@@ -276,7 +278,7 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
               onClick={() => handleActivateProfile(recommendation.recommended_profile)}
               className="rounded-md bg-fg px-3 py-1.5 text-xs font-medium text-recess"
             >
-              Tek Tıkla Aktif Et
+              {t("audit.activateOnce")}
             </button>
           </div>
         )}
@@ -288,7 +290,7 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-soft pb-3">
             <div className="flex items-center gap-2">
               <ShieldAlert className="h-4 w-4 text-fg-2" strokeWidth={1.5} />
-              <h2 className="text-sm font-medium text-fg">Denetim Bulguları</h2>
+              <h2 className="text-sm font-medium text-fg">{t("audit.findingsTitle")}</h2>
               {report && (
                 <span className="rounded border border-hairline bg-elevated px-2 py-0.5 font-mono text-xs text-fg tabular-nums">
                   {report.score}/100
@@ -315,12 +317,12 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
           {report && (
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <select
-                aria-label="Önem filtresi"
+                aria-label={t("audit.severityFilter")}
                 value={sevFilter}
                 onChange={(e) => setSevFilter(e.target.value)}
                 className="rounded border border-hairline bg-sidebar px-2.5 py-1 text-xs text-fg-soft"
               >
-                <option value="all">Tüm önemler ({report.findings.length})</option>
+                <option value="all">{t("audit.allSeverities", { count: report.findings.length })}</option>
                 <option value="critical">critical ({report.summary.critical || 0})</option>
                 <option value="high">high ({report.summary.high || 0})</option>
                 <option value="medium">medium ({report.summary.medium || 0})</option>
@@ -328,12 +330,12 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
                 <option value="info">info ({report.summary.info || 0})</option>
               </select>
               <select
-                aria-label="Kategori filtresi"
+                aria-label={t("audit.categoryFilter")}
                 value={catFilter}
                 onChange={(e) => setCatFilter(e.target.value)}
                 className="rounded border border-hairline bg-sidebar px-2.5 py-1 text-xs text-fg-soft"
               >
-                <option value="all">Tüm kategoriler</option>
+                <option value="all">{t("audit.allCategories")}</option>
                 {Array.from(new Set(report.findings.map((f) => f.category))).map((c) => (
                   <option key={c} value={c}>
                     {c}
@@ -345,10 +347,10 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
 
           {!report ? (
             <p className="py-10 text-center text-xs text-fg-muted">
-              Bir klasör seçip Denetimi Başlat butonuna basın.
+              {t("audit.emptyPrompt")}
             </p>
           ) : filteredFindings.length === 0 ? (
-            <p className="py-6 text-center text-xs text-ok-fg">Seçili filtrede bulgu yok.</p>
+            <p className="py-6 text-center text-xs text-ok-fg">{t("audit.noFindings")}</p>
           ) : (
             <div className="max-h-96 overflow-y-auto space-y-2 pr-1">
               {filteredFindings.slice(0, 80).map((f, idx) => (
@@ -380,9 +382,9 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
         {/* Right column: Audit Score History + Profiles + IDE Export / Hooks */}
         <div className="space-y-4 lg:col-span-4">
           <div className="rounded-xl border border-hairline bg-surface p-4 space-y-3">
-            <h2 className="text-sm font-medium text-fg">Geçmiş Denetim Puanları</h2>
+            <h2 className="text-sm font-medium text-fg">{t("audit.historyTitle")}</h2>
             {history.length === 0 ? (
-              <p className="text-xs text-fg-muted">Henüz kayıtlı denetim yok.</p>
+              <p className="text-xs text-fg-muted">{t("audit.historyEmpty")}</p>
             ) : (
               <div className="space-y-2">
                 {history.slice(0, 6).map((h) => (
@@ -406,7 +408,7 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
           <div className="rounded-xl border border-hairline bg-surface p-4 space-y-3">
             <div className="flex items-center gap-2">
               <Layers className="h-4 w-4 text-fg-2" strokeWidth={1.5} />
-              <h2 className="text-sm font-medium text-fg">Aktif Profil: {activeProfile}</h2>
+              <h2 className="text-sm font-medium text-fg">{t("audit.activeProfile", { name: activeProfile })}</h2>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {Object.keys(profiles).map((pname) => (
@@ -429,11 +431,11 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
           <div className="rounded-xl border border-hairline bg-surface p-4 space-y-3">
             <div className="flex items-center gap-2">
               <GitBranch className="h-4 w-4 text-fg-2" strokeWidth={1.5} />
-              <h2 className="text-sm font-medium text-fg">IDE Export & Pre-Commit Hook</h2>
+              <h2 className="text-sm font-medium text-fg">{t("audit.ideTitle")}</h2>
             </div>
             <div className="flex gap-2">
               <select
-                aria-label="Hedef IDE"
+                aria-label={t("audit.ideTargetLabel")}
                 value={exportIde}
                 onChange={(e) => setExportIde(e.target.value as "cursor" | "claude" | "agents")}
                 className="rounded border border-hairline bg-sidebar px-2 py-1.5 text-xs text-fg"
@@ -447,13 +449,13 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
                 onClick={handleIdeExport}
                 className="flex-1 rounded border border-strong bg-elevated px-2.5 py-1.5 text-xs text-fg hover:bg-white/[0.1]"
               >
-                Dışa Aktar
+                {t("audit.exportBtn")}
               </button>
             </div>
-            <input aria-label="Export hedef klasör (boş = üstteki yol)"
+            <input aria-label={t("audit.exportPathLabel")}
               value={exportDir}
               onChange={(e) => setExportDir(e.target.value)}
-              placeholder="Export hedef klasör (boş = üstteki yol)"
+              placeholder={t("audit.exportPathLabel")}
               className="w-full rounded border border-hairline bg-sidebar px-2.5 py-1.5 font-mono text-[11px] text-fg"
             />
             <div className="flex gap-2 pt-1">
@@ -462,14 +464,14 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
                 onClick={() => handleHook("install")}
                 className="flex-1 rounded border border-strong bg-sidebar py-1.5 text-xs text-ok-fg hover:bg-white/[0.06]"
               >
-                Hook Kur
+                {t("audit.hookInstall")}
               </button>
               <button
                 type="button"
                 onClick={() => handleHook("uninstall")}
                 className="flex-1 rounded border border-strong bg-sidebar py-1.5 text-xs text-fg-2 hover:bg-white/[0.06]"
               >
-                Hook Kaldır
+                {t("audit.hookRemove")}
               </button>
             </div>
           </div>

@@ -3,7 +3,10 @@
   "title": "Security & Compliance Audit",
   "description": "Defensive OWASP audits, SAST, secret scanning, infra hardening, SQL/API safety, and license compliance.",
   "skills": [
+    "intent-clarifier",
     "security-auditor",
+    "c-systems-security",
+    "rust-systems-craft",
     "qa-code-reviewer",
     "debugger-rootcause",
     "cloud-linux-networking",
@@ -16,6 +19,7 @@
   "auditors": [
     "secret_scanner",
     "security_code_auditor",
+    "systems_safety_auditor",
     "dependency_auditor",
     "docker_infra_auditor",
     "sql_schema_auditor",

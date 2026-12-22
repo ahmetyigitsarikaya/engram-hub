@@ -141,7 +141,7 @@ export function CommandPalette({ open, onClose, skills, onNavigate, onRunDoctor,
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Komut Paleti"
+        aria-label={t("palette.dialogAria")}
         onKeyDown={onKeyDown}
         className="w-full max-w-xl overflow-hidden rounded-xl border border-strong bg-surface"
       >
@@ -153,26 +153,26 @@ export function CommandPalette({ open, onClose, skills, onNavigate, onRunDoctor,
             aria-expanded="true"
             aria-controls="palette-listbox"
             aria-activedescendant={activeId}
-            aria-label="Komut ara"
+            aria-label={t("palette.searchAria")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Skill ara, hafızaya git veya aksiyon çalıştır..."
+            placeholder={t("palette.searchPlaceholder")}
             className="w-full bg-transparent text-sm text-fg placeholder:text-fg-muted focus:outline-none"
           />
           <button
             type="button"
             onClick={onClose}
-            aria-label="Kapat"
+            aria-label={t("common.closeDialog")}
             className="rounded p-1 text-fg-muted hover:bg-white/[0.06] hover:text-fg transition-colors duration-150"
           >
             <X className="h-4 w-4" strokeWidth={1.5} />
           </button>
         </div>
 
-        <div ref={listRef} id="palette-listbox" role="listbox" aria-label="Komutlar" className="max-h-80 overflow-y-auto p-2">
+        <div ref={listRef} id="palette-listbox" role="listbox" aria-label={t("palette.commandsAria")} className="max-h-80 overflow-y-auto p-2">
           {filtered.length === 0 ? (
             <div className="px-3 py-6 text-center text-xs text-fg-muted">
-              Eşleşen komut bulunamadı.{" "}
+              {t("palette.empty")}{" "}
               <button
                 type="button"
                 onClick={() => {
@@ -181,7 +181,7 @@ export function CommandPalette({ open, onClose, skills, onNavigate, onRunDoctor,
                 }}
                 className="text-signal underline"
               >
-                Brain hafızasında &ldquo;{query}&rdquo; ara
+                {t("palette.searchInBrain", { query })}
               </button>
             </div>
           ) : (
@@ -213,8 +213,8 @@ export function CommandPalette({ open, onClose, skills, onNavigate, onRunDoctor,
         </div>
 
         <div className="flex items-center justify-between border-t border-hairline bg-sidebar px-4 py-2 text-[11px] text-fg-muted">
-          <span>↑↓ gez · Enter çalıştır</span>
-          <span className="font-mono">Esc kapat</span>
+          <span>{t("palette.footerNav")}</span>
+          <span className="font-mono">{t("palette.footerClose")}</span>
         </div>
       </div>
     </div>

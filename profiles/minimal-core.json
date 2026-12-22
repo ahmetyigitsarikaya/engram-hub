@@ -3,6 +3,7 @@
   "title": "Minimal Core (Ultra-Lean)",
   "description": "Smallest token footprint: debugging, QA verification gate, security, testing, refactoring, and memory.",
   "skills": [
+    "intent-clarifier",
     "debugger-rootcause",
     "qa-code-reviewer",
     "security-auditor",

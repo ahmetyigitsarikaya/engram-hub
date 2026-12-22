@@ -12,9 +12,9 @@ from tools.skill_token_auditor import audit_skills
 
 
 class TestSkillAndWorkflowIntegrity(unittest.TestCase):
-    def test_all_38_official_skills_pass_skill_token_auditor(self) -> None:
+    def test_all_40_official_skills_pass_skill_token_auditor(self) -> None:
         rep = audit_skills(REPO_ROOT)
-        self.assertEqual(rep["skills_audited"], 38)
+        self.assertEqual(rep["skills_audited"], 40)
         self.assertEqual(rep["summary"]["critical"], 0, f"Critical findings: {rep['findings']}")
         self.assertEqual(rep["summary"]["high"], 0, f"High findings: {rep['findings']}")
         self.assertEqual(rep["summary"]["medium"], 0, f"Medium findings: {rep['findings']}")
@@ -30,7 +30,7 @@ class TestSkillAndWorkflowIntegrity(unittest.TestCase):
         cat = json.loads((REPO_ROOT / "registry" / "catalog.json").read_text(encoding="utf-8"))
         ok, errs = validate_catalog(cat)
         self.assertTrue(ok, f"Catalog errors: {errs}")
-        self.assertEqual(len(cat["packages"]), 76)
+        self.assertEqual(len(cat["packages"]), 79)
         self.assertEqual(len(cat["bundles"]), 10)
 
 

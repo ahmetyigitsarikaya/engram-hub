@@ -69,15 +69,15 @@ class TestProfilesRoutingAndPlatform(unittest.TestCase):
             # Multi-IDE Exporter
             exp_cursor = export_for_ide(root / "out_cursor", ide="cursor", profile="minimal-core", repo_root=REPO_ROOT)
             self.assertTrue((root / "out_cursor" / ".cursor" / "rules" / "engram-core.mdc").exists())
-            self.assertEqual(exp_cursor["skills_exported"], 6)
+            self.assertEqual(exp_cursor["skills_exported"], 7)
 
             exp_claude = export_for_ide(root / "out_claude", ide="claude", profile="minimal-core", repo_root=REPO_ROOT)
             self.assertTrue((root / "out_claude" / "CLAUDE.md").exists())
-            self.assertEqual(exp_claude["skills_exported"], 6)
+            self.assertEqual(exp_claude["skills_exported"], 7)
 
             exp_agents = export_for_ide(root / "out_agents", ide="agents", profile="minimal-core", repo_root=REPO_ROOT)
             self.assertTrue((root / "out_agents" / "AGENTS.md").exists())
-            self.assertEqual(exp_agents["skills_exported"], 6)
+            self.assertEqual(exp_agents["skills_exported"], 7)
 
             # Git pre-commit hook install & uninstall
             h_in = install_pre_commit_hook(proj, engram_root=REPO_ROOT)

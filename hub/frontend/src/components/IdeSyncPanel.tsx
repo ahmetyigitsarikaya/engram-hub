@@ -134,7 +134,7 @@ export function IdeSyncPanel({ onActivity }: IdeSyncPanelProps) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <label htmlFor="ide-profile-select" className="sr-only">
-            Profile
+            {t("ide.profileLabel")}
           </label>
           <select
             id="ide-profile-select"
@@ -144,7 +144,7 @@ export function IdeSyncPanel({ onActivity }: IdeSyncPanelProps) {
           >
             {profiles.map((p) => (
               <option key={p} value={p}>
-                profile: {p}
+                {t("common.profileOption", { name: p })}
               </option>
             ))}
           </select>

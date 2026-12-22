@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-17T13:30:00+00:00",
+  "updated_at": "2026-12-22T17:00:00+00:00",
   "packages": [
     {
       "id": "frontend-craft",
@@ -1893,6 +1893,86 @@
       "source": {
         "kind": "builtin",
         "path": "workflows/prepare-release.md"
+      },
+      "requirements": [],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "intent-clarifier",
+      "name": "User Intent & Requirements Clarifier",
+      "type": "skill",
+      "version": "1.0.0",
+      "author": "AiSkillSet",
+      "description": "Deeply understand user goals, constraints, edge cases, and acceptance criteria before coding on ambiguous or high-impact tasks without interrogating clear requests.",
+      "tags": [
+        "intent",
+        "requirements",
+        "discovery",
+        "planning",
+        "clarification"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "prompt_only",
+      "source": {
+        "kind": "builtin",
+        "path": "skills/intent-clarifier"
+      },
+      "requirements": [],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "c-systems-security",
+      "name": "C Systems & Memory Security (C11/17/23)",
+      "type": "skill",
+      "version": "1.0.0",
+      "author": "AiSkillSet",
+      "description": "CERT-C compliant C11/C17/C23 systems programming covering buffer bounds, format-string immunity, checked integer arithmetic, safe allocators, and C/Rust FFI boundaries.",
+      "tags": [
+        "c",
+        "c17",
+        "c23",
+        "cert-c",
+        "memory-safety",
+        "ffi",
+        "security"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "prompt_only",
+      "source": {
+        "kind": "builtin",
+        "path": "skills/c-systems-security"
+      },
+      "requirements": [],
+      "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
+    },
+    {
+      "id": "systems-safety-auditor",
+      "name": "Systems Safety & Vulnerability Auditor (Rust/C/C++)",
+      "type": "tool",
+      "version": "1.0.0",
+      "author": "AiSkillSet",
+      "description": "Static safety & vulnerability hunter for Rust, C, and C++ detecting undocumented unsafe blocks, transmute UB, FFI unwind risks, Tokio blocking calls, format-string exploits, and unbounded buffers.",
+      "tags": [
+        "rust",
+        "c",
+        "cpp",
+        "sast",
+        "unsafe",
+        "memory-safety",
+        "auditor",
+        "sarif"
+      ],
+      "license": "MIT",
+      "antigravity_compatible": true,
+      "trust_tier": "official",
+      "execution_type": "python_cli",
+      "source": {
+        "kind": "builtin",
+        "path": "tools/systems_safety_auditor.py"
       },
       "requirements": [],
       "homepage": "https://github.com/ahmetyigitsarikaya/engram-hub"
