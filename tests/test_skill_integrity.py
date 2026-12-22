@@ -31,7 +31,7 @@ class TestSkillAndWorkflowIntegrity(unittest.TestCase):
         ok, errs = validate_catalog(cat)
         self.assertTrue(ok, f"Catalog errors: {errs}")
         self.assertEqual(len(cat["packages"]), 526)
-        self.assertEqual(len(cat["bundles"]), 10)
+        self.assertEqual(len(cat["bundles"]), 11)
 
 
 if __name__ == "__main__":
