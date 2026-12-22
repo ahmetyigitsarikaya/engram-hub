@@ -19,9 +19,33 @@ from memory.cloud_auth import (
     hub_start_device_pair,
     switch_to_local_only_mode,
 )
-from memory.cloud_sync import DEFAULT_CLOUD_URL, resolve_cloud_url, restore_roaming_setup, run_cloud_sync
+from memory.cloud_sync import (
+    DEFAULT_CLOUD_URL,
+    is_cloud_sync_enabled,
+    resolve_cloud_url,
+    restore_roaming_setup,
+    run_cloud_sync,
+)
 
 router = APIRouter(prefix="/api/cloud", dependencies=[Depends(require_hub_token)])
+
+
+def _is_active_for_request(request: Request) -> bool:
+    return is_cloud_sync_enabled() or getattr(request.app.state, "cloud_transport", None) is not None
+
+
+def _require_cloud_enabled(request: Request) -> None:
+    if not _is_active_for_request(request):
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "code": "CLOUD_DISABLED_LOCAL_ONLY",
+                "message": (
+                    "Cloud sync is disabled; engram-hub runs in 100% local-first mode. "
+                    "Self-hosted server support is reserved for a future release."
+                ),
+            },
+        )
 
 
 class _StrictModel(BaseModel):
@@ -33,7 +57,7 @@ class LocalModeRequest(_StrictModel):
 
 
 class HubCloudLoginRequest(_StrictModel):
-    cloud_url: str = Field(default=DEFAULT_CLOUD_URL, min_length=8, max_length=240)
+    cloud_url: str = Field(default=DEFAULT_CLOUD_URL, max_length=240)
     email: str = Field(..., min_length=5, max_length=180)
     password: str = Field(..., min_length=8, max_length=128)
     register_account: bool = False
@@ -42,12 +66,12 @@ class HubCloudLoginRequest(_StrictModel):
 
 
 class HubDeviceStartRequest(_StrictModel):
-    cloud_url: str = Field(default=DEFAULT_CLOUD_URL, min_length=8, max_length=240)
+    cloud_url: str = Field(default=DEFAULT_CLOUD_URL, max_length=240)
     device_name: str = Field(default="", max_length=80)
 
 
 class HubDevicePollRequest(_StrictModel):
-    cloud_url: str = Field(default=DEFAULT_CLOUD_URL, min_length=8, max_length=240)
+    cloud_url: str = Field(default=DEFAULT_CLOUD_URL, max_length=240)
     code: str = Field(..., min_length=8, max_length=12)
 
 
@@ -66,6 +90,16 @@ def api_cloud_status(
     refresh: bool = Query(default=False),
     store: BrainStore = Depends(get_brain_store),
 ) -> Dict[str, Any]:
+    if not _is_active_for_request(request):
+        return {
+            "disabled": True,
+            "connected": False,
+            "mode_choice": "local_only",
+            "cloud_url": "",
+            "account_email": "",
+            "local_counts": {},
+            "remote": {"reachable": False},
+        }
     home_dir = getattr(request.app.state, "home_dir", None)
     transport = _get_transport(request)
     kwargs: Dict[str, Any] = {"store": store, "home_dir": home_dir, "fetch_remote": refresh}
@@ -91,6 +125,7 @@ def api_cloud_login(
     request: Request,
     store: BrainStore = Depends(get_brain_store),
 ) -> Dict[str, Any]:
+    _require_cloud_enabled(request)
     home_dir = getattr(request.app.state, "home_dir", None)
     transport = _get_transport(request)
     kwargs: Dict[str, Any] = {
@@ -116,6 +151,7 @@ def api_cloud_login(
 
 @router.post("/auth/device/start")
 def api_cloud_device_start(body: HubDeviceStartRequest, request: Request) -> Dict[str, Any]:
+    _require_cloud_enabled(request)
     transport = _get_transport(request)
     kwargs: Dict[str, Any] = {"cloud_url": resolve_cloud_url(), "device_name": body.device_name}
     if transport is not None:
@@ -132,6 +168,7 @@ def api_cloud_device_poll(
     request: Request,
     store: BrainStore = Depends(get_brain_store),
 ) -> Dict[str, Any]:
+    _require_cloud_enabled(request)
     home_dir = getattr(request.app.state, "home_dir", None)
     transport = _get_transport(request)
     kwargs: Dict[str, Any] = {"cloud_url": resolve_cloud_url(), "code": body.code, "home_dir": home_dir}
@@ -155,6 +192,7 @@ def api_cloud_sync_now(
     request: Request,
     store: BrainStore = Depends(get_brain_store),
 ) -> Dict[str, Any]:
+    _require_cloud_enabled(request)
     home_dir = getattr(request.app.state, "home_dir", None)
     transport = _get_transport(request)
     kwargs: Dict[str, Any] = {"store": store, "space_id": body.space_id, "home_dir": home_dir}
@@ -168,6 +206,7 @@ def api_cloud_sync_now(
 
 @router.post("/restore")
 def api_cloud_restore_roaming(request: Request) -> Dict[str, Any]:
+    _require_cloud_enabled(request)
     home_dir = getattr(request.app.state, "home_dir", None)
     transport = _get_transport(request)
     kwargs: Dict[str, Any] = {"home_dir": home_dir}

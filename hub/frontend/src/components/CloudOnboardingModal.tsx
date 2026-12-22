@@ -21,7 +21,8 @@ export function CloudOnboardingModal({
 }: Props) {
   const { t } = useI18n();
   const [authTab, setAuthTab] = useState<"login" | "register">("login");
-  const cloudUrl = defaultCloudUrl || "https://morbidev.live";
+  // FUTURE(self-hosted-cloud): User-supplied self-hosted server URL (no hardcoded remote default)
+  const cloudUrl = defaultCloudUrl || "";
   const [email, setEmail] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");

@@ -87,7 +87,7 @@ export const tr = {
   "onboard.displayName": "Ad veya takma ad",
   "onboard.displayNamePlaceholder": "Yiğit",
   "onboard.email": "E-posta",
-  "onboard.emailPlaceholder": "yigit@morbidev.live",
+  "onboard.emailPlaceholder": "dev@example.com",
   "onboard.password": "Parola",
   "onboard.passwordPlaceholder": "En az 8 karakter",
   "onboard.connecting": "Bağlanıyor...",

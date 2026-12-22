@@ -28,7 +28,8 @@ export function CloudAccountView({
 }: Props) {
   const { t, formatLimit, formatNumber } = useI18n();
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
-  const cloudUrl = cloudStatus?.cloud_url || "https://morbidev.live";
+  // FUTURE(self-hosted-cloud): User-supplied self-hosted server URL (no hardcoded remote default)
+  const cloudUrl = cloudStatus?.cloud_url || "";
   const [email, setEmail] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");

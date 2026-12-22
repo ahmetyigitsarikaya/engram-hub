@@ -26,12 +26,20 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from memory.brain_store import BrainStore, normalize_list, utc_now_iso
 
-DEFAULT_CLOUD_URL = "https://morbidev.live"
+# FUTURE(self-hosted-cloud): Cloud sync is intentionally disabled by default so
+# engram-hub operates 100% local-first with zero external server connections.
+# Future releases will allow users to connect their own self-hosted sync server.
+CLOUD_SYNC_ENABLED = False
+DEFAULT_CLOUD_URL = ""
 HTTP_TIMEOUT_SECONDS = 12.0
 
 
+def is_cloud_sync_enabled() -> bool:
+    return CLOUD_SYNC_ENABLED or os.environ.get("ENGRAM_EXPERIMENTAL_CLOUD", "").strip() == "1"
+
+
 def resolve_cloud_url() -> str:
-    """Fixed Morbi Cloud endpoint; `ENGRAM_CLOUD_URL` env var overrides it for local development only."""
+    """Resolve user-configured self-hosted sync server URL (empty when local-only)."""
     override = os.environ.get("ENGRAM_CLOUD_URL", "").strip()
     return (override or DEFAULT_CLOUD_URL).rstrip("/")
 
@@ -104,7 +112,7 @@ def clear_cloud_credentials(home_dir: Optional[Path] = None) -> None:
         pass
 
 
-CLOUD_USER_AGENT = "engram-hub/2.2.3 (+https://morbidev.live)"
+CLOUD_USER_AGENT = "engram-hub/2.5.1"
 
 
 def _extract_http_error_message(err_raw: str, status_code: int) -> str:
@@ -538,11 +546,28 @@ def restore_roaming_setup(
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    parser = argparse.ArgumentParser(prog="engram_cli.py cloud", description="Morbi Account & Engram Cloud Sync")
+    # FUTURE(self-hosted-cloud): Keep CLI surface dormant until BYO-server support ships.
+    if not is_cloud_sync_enabled():
+        print(
+            json.dumps(
+                {
+                    "ok": False,
+                    "code": "CLOUD_DISABLED_LOCAL_ONLY",
+                    "message": (
+                        "Cloud sync is currently disabled; engram-hub runs in 100% local-first mode. "
+                        "Self-hosted BYO-server sync is reserved for a future release."
+                    ),
+                },
+                indent=2,
+            )
+        )
+        return 0
+
+    parser = argparse.ArgumentParser(prog="engram_cli.py cloud", description="Self-Hosted Cloud Sync (Future)")
     sub = parser.add_subparsers(dest="subcmd", required=True)
 
-    p_login = sub.add_parser("login", help="Pair this workstation with your Morbi Account via 8-char device code")
-    p_login.add_argument("--url", default=DEFAULT_CLOUD_URL, help="Morbi Cloud URL (default: https://morbidev.live)")
+    p_login = sub.add_parser("login", help="Pair this workstation with a self-hosted sync server via 8-char code")
+    p_login.add_argument("--url", default=DEFAULT_CLOUD_URL, help="Self-hosted sync server URL")
     p_login.add_argument("--device-name", default=platform.node() or "engram-workstation")
     p_login.add_argument("--no-wait", action="store_true", help="Print device code and exit without polling")
 

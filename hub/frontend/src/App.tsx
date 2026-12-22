@@ -43,6 +43,10 @@ import type {
   WorkflowItem,
 } from "./types";
 
+// FUTURE(self-hosted-cloud): Cloud UI and onboarding are disabled by default so
+// engram-hub runs 100% local-first. Re-enable once BYO self-hosted server UI ships.
+const CLOUD_UI_ENABLED = false;
+
 const NAV_ITEMS: Array<{ id: NavSection; labelKey: Parameters<ReturnType<typeof useI18n>["t"]>[0]; icon: typeof Activity }> = [
   { id: "overview", labelKey: "nav.overview", icon: Activity },
   { id: "ides", labelKey: "nav.ides", icon: Layers },
@@ -51,7 +55,7 @@ const NAV_ITEMS: Array<{ id: NavSection; labelKey: Parameters<ReturnType<typeof 
   { id: "skills", labelKey: "nav.skills", icon: BookOpen },
   { id: "studio", labelKey: "nav.studio", icon: Terminal },
   { id: "brain", labelKey: "nav.brain", icon: Brain },
-  { id: "cloud", labelKey: "nav.cloud", icon: Cloud },
+  ...(CLOUD_UI_ENABLED ? [{ id: "cloud" as NavSection, labelKey: "nav.cloud" as const, icon: Cloud }] : []),
   { id: "settings", labelKey: "nav.settings", icon: Settings },
 ];
 
@@ -97,13 +101,13 @@ export default function App() {
         apiFetch<CatalogResponse>("/api/store/catalog"),
         apiFetch<SkillSummary[]>("/api/skills"),
         apiFetch<WorkflowItem[]>("/api/workflows"),
-        apiFetch<HubCloudStatus>("/api/cloud/status").catch(() => null),
+        CLOUD_UI_ENABLED ? apiFetch<HubCloudStatus>("/api/cloud/status").catch(() => null) : Promise.resolve(null),
       ]);
       setOverview(ov);
       setCatalog(cat);
       setSkills(sk);
       setWorkflows(wf);
-      if (cl) {
+      if (CLOUD_UI_ENABLED && cl) {
         setCloudStatus(cl);
         if (cl.mode_choice === "unselected" && !cl.connected) {
           setOnboardingOpen(true);
@@ -297,7 +301,7 @@ export default function App() {
         </div>
 
         <div className="mt-2 rounded-lg border border-hairline bg-surface p-2.5 text-xs">
-          {cloudStatus?.connected ? (
+          {CLOUD_UI_ENABLED && cloudStatus?.connected ? (
             <button
               type="button"
               onClick={() => navigateTo("cloud")}
@@ -306,7 +310,7 @@ export default function App() {
               <span className="flex min-w-0 items-center gap-2">
                 <Cloud className="h-3.5 w-3.5 shrink-0 text-signal" strokeWidth={1.5} />
                 <span className="truncate font-medium text-fg">
-                  {cloudStatus.account_email || "Morbi Cloud"}
+                  {cloudStatus.account_email || "Cloud Sync"}
                 </span>
               </span>
               <span className="rounded border border-ok/30 bg-ok/10 px-1.5 py-0.5 font-mono text-[10px] text-ok-fg">
@@ -319,13 +323,15 @@ export default function App() {
                 <HardDrive className="h-3.5 w-3.5 text-ok-fg" strokeWidth={1.5} />
                 <span className="text-[11px]">{t("nav.localMode")}</span>
               </span>
-              <button
-                type="button"
-                onClick={() => setOnboardingOpen(true)}
-                className="rounded border border-strong bg-elevated px-2 py-0.5 text-[11px] font-medium text-fg transition-colors hover:border-signal"
-              >
-                {t("nav.signIn")}
-              </button>
+              {CLOUD_UI_ENABLED && (
+                <button
+                  type="button"
+                  onClick={() => setOnboardingOpen(true)}
+                  className="rounded border border-strong bg-elevated px-2 py-0.5 text-[11px] font-medium text-fg transition-colors hover:border-signal"
+                >
+                  {t("nav.signIn")}
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -389,7 +395,7 @@ export default function App() {
               onActivity={pushActivity}
             />
           )}
-          {section === "cloud" && (
+          {CLOUD_UI_ENABLED && section === "cloud" && (
             <CloudAccountView
               cloudStatus={cloudStatus}
               onStatusChange={setCloudStatus}
@@ -413,17 +419,19 @@ export default function App() {
         onRunSync={handleRunSync}
       />
 
-      {/* First-Run / Triggerable Morbi Cloud Login vs Continue Local Modal */}
-      <CloudOnboardingModal
-        open={onboardingOpen}
-        defaultCloudUrl={cloudStatus?.cloud_url || "https://morbidev.live"}
-        onResolved={(next) => {
-          setCloudStatus(next);
-          setOnboardingOpen(false);
-        }}
-        onOpenFullCloudTab={() => navigateTo("cloud")}
-        onClose={() => setOnboardingOpen(false)}
-      />
+      {/* FUTURE(self-hosted-cloud): Onboarding modal kept dormant while 100% local-first */}
+      {CLOUD_UI_ENABLED && (
+        <CloudOnboardingModal
+          open={onboardingOpen}
+          defaultCloudUrl={cloudStatus?.cloud_url || ""}
+          onResolved={(next) => {
+            setCloudStatus(next);
+            setOnboardingOpen(false);
+          }}
+          onOpenFullCloudTab={() => navigateTo("cloud")}
+          onClose={() => setOnboardingOpen(false)}
+        />
+      )}
 
       {/* Bottom-Right Live Activity Drawer */}
       {activities.length > 0 && (

@@ -89,7 +89,7 @@ export const en: Record<HubTranslationKey, string> = {
   "onboard.displayName": "Name or handle",
   "onboard.displayNamePlaceholder": "Yigit",
   "onboard.email": "Email",
-  "onboard.emailPlaceholder": "yigit@morbidev.live",
+  "onboard.emailPlaceholder": "dev@example.com",
   "onboard.password": "Password",
   "onboard.passwordPlaceholder": "Min 8 characters",
   "onboard.connecting": "Connecting...",

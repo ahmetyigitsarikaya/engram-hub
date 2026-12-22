@@ -4,6 +4,13 @@ All notable changes to `engram-hub` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.1] - 2026-12-22
+
+### Changed
+- **100% Local-First Operation (Cloud Sync Disabled & Reserved for Future Self-Hosted Support)**:
+  - Removed all hardcoded remote server URLs/IPs from `memory/cloud_sync.py`, `hub/backend/routes_cloud.py`, and the Hub frontend (`DEFAULT_CLOUD_URL = ""`).
+  - Gated cloud sync CLI (`engram_cli.py cloud`), REST endpoints (`/api/cloud/*`), and Hub UI (`CLOUD_SYNC_ENABLED = False`, `CLOUD_UI_ENABLED = false`) with explicit `FUTURE(self-hosted-cloud)` markers so the engine stays ready for future bring-your-own-server (BYO) self-hosted sync while guaranteeing zero external server connections today.
+
 ## [2.5.0] - 2026-12-22
 
 ### Added
