@@ -58,7 +58,7 @@ export function SkillsView({ skills, workflows, initialSkillId, onRefresh, onAct
       });
       setDirty(false);
       onRefresh();
-      return "SKILL.md kaydedildi ve Antigravity ile eşitlendi.";
+      return "SKILL.md kaydedildi ve bağlı uygulamalarla eşitlendi.";
     });
   }
 
@@ -70,7 +70,7 @@ export function SkillsView({ skills, workflows, initialSkillId, onRefresh, onAct
         body: JSON.stringify({ enabled: next }),
       });
       onRefresh();
-      return next ? "Skill Antigravity oturumlarına eklendi." : "Skill diskte korunarak Antigravity dışına alındı.";
+      return next ? "Skill bağlı IDE oturumlarına eklendi." : "Skill diskte korunarak IDE oturumlarından çıkarıldı.";
     });
   }
 

@@ -1,4 +1,4 @@
-export type NavSection = "overview" | "audit" | "store" | "skills" | "studio" | "brain" | "cloud" | "settings";
+export type NavSection = "overview" | "ides" | "audit" | "store" | "skills" | "studio" | "brain" | "cloud" | "settings";
 
 export interface HubCloudSpace {
   id: string;

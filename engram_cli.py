@@ -12,7 +12,8 @@ Single entrypoint for all platform workflows:
   python engram_cli.py cloud [login|status|sync|restore|logout]
   python engram_cli.py hub [--port N --no-browser]
   python engram_cli.py hook [install|uninstall] [path]
-  python engram_cli.py export-ide --ide cursor|claude|agents [--profile P] [--target DIR]
+  python engram_cli.py ide [list|sync --target claude,cursor,codex,opencode,windsurf,antigravity,all|unsync --target IDE]
+  python engram_cli.py export-ide --ide cursor|claude|codex|opencode|windsurf|vscode|agents [--profile P] [--target DIR]
   python engram_cli.py install [--yes|--doctor|--uninstall|--profile P]
   python engram_cli.py doctor
   python engram_cli.py update [--github|--dry-run|--check|--profile P]
@@ -81,6 +82,7 @@ _SIMPLE_COMMANDS = {
     "brain": "memory.memory_cli",
     "cloud": "memory.cloud_sync",
     "hook": "tools.git_hooks",
+    "ide": "tools.ide_sync",
     "export-ide": "tools.ide_exporter",
     "install": "install",
     "update": "update",

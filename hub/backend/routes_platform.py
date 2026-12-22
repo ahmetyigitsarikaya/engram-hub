@@ -21,6 +21,7 @@ from tools.audit_schema import emit_report
 from tools.blueprint_manager import apply_blueprint, export_blueprint, list_blueprints
 from tools.git_hooks import install_pre_commit_hook, uninstall_pre_commit_hook
 from tools.ide_exporter import export_for_ide
+from tools.ide_sync import detect_ide_targets, sync_multiple_ides, unsync_ide
 from tools.path_policy import validate_workspace_path
 from tools.stack_recommender import recommend_stack
 
@@ -39,8 +40,17 @@ class ProfileActivateRequest(BaseModel):
 
 class IdeExportRequest(BaseModel):
     target_path: str
-    ide: str = Field(pattern="^(cursor|claude|agents)$")
+    ide: str = Field(pattern="^(cursor|claude|codex|opencode|windsurf|vscode|agents)$")
     profile: Optional[str] = None
+
+
+class IdeSyncRequest(BaseModel):
+    targets: List[str] = Field(default_factory=lambda: ["all"])
+    profile: str = Field(default="all", max_length=64)
+
+
+class IdeUnsyncRequest(BaseModel):
+    target: str = Field(pattern="^(claude|cursor|codex|opencode|windsurf)$")
 
 
 class HookManageRequest(BaseModel):
@@ -116,11 +126,29 @@ def register_platform_routes(
         except Exception as exc:
             raise HTTPException(status_code=400, detail={"code": "RECOMMEND_ERROR", "message": str(exc)})
 
+    @app.get("/api/ide/targets", dependencies=[Depends(require_token)])
+    def api_ide_targets() -> Dict[str, Any]:
+        return {"targets": detect_ide_targets(repo_root=root, home_dir=home_dir)}
+
+    @app.post("/api/ide/sync", dependencies=[Depends(require_token)])
+    def api_ide_sync(req: IdeSyncRequest) -> Dict[str, Any]:
+        try:
+            return sync_multiple_ides(req.targets, repo_root=root, home_dir=home_dir, profile=req.profile)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail={"code": "IDE_SYNC_ERROR", "message": str(exc)})
+
+    @app.post("/api/ide/unsync", dependencies=[Depends(require_token)])
+    def api_ide_unsync(req: IdeUnsyncRequest) -> Dict[str, Any]:
+        try:
+            return unsync_ide(req.target, home_dir=home_dir)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail={"code": "IDE_UNSYNC_ERROR", "message": str(exc)})
+
     @app.post("/api/ide/export", dependencies=[Depends(require_token)])
     def api_ide_export(req: IdeExportRequest) -> Dict[str, Any]:
         try:
             safe_path = validate_workspace_path(req.target_path, must_exist=False)
-            return export_for_ide(safe_path, ide=req.ide, profile=req.profile, repo_root=root)
+            return export_for_ide(safe_path, ide=req.ide, profile=req.profile or "all", repo_root=root)
         except Exception as exc:
             raise HTTPException(status_code=400, detail={"code": "IDE_EXPORT_ERROR", "message": str(exc)})
 

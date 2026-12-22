@@ -5,6 +5,7 @@ import {
   BarChart3,
   CheckCircle2,
   DownloadCloud,
+  Layers,
   RefreshCw,
   ShieldCheck,
   XCircle,
@@ -38,10 +39,18 @@ export function OverviewView({
   const counts = overview?.counts;
   const connected = overview?.antigravity_installed ?? false;
   const [telemetry, setTelemetry] = useState<TelemetryData | null>(null);
+  const [ideTargets, setIdeTargets] = useState<
+    Array<{ id: string; name: string; detected: boolean; synced: boolean }>
+  >([]);
 
   useEffect(() => {
     apiFetch<TelemetryData>("/api/telemetry").then(setTelemetry).catch(() => {});
-  }, [overview?.counts.memories]);
+    apiFetch<{ targets: Array<{ id: string; name: string; detected: boolean; synced: boolean }> }>(
+      "/api/ide/targets",
+    )
+      .then((res) => setIdeTargets(res.targets || []))
+      .catch(() => {});
+  }, [overview?.counts.memories, overview?.counts.skills_active]);
 
   return (
     <div className="space-y-6">
@@ -106,7 +115,7 @@ export function OverviewView({
           <p className="mt-2 font-mono text-2xl font-medium text-fg tabular-nums">
             {counts ? `${counts.skills_active}/${counts.skills_total}` : "--"}
           </p>
-          <p className="mt-1 text-xs text-fg-muted">Antigravity senkronlu</p>
+          <p className="mt-1 text-xs text-fg-muted">{t("overview.multiIdeSynced")}</p>
         </div>
 
         <div className="rounded-xl border border-hairline bg-surface p-4">
@@ -143,6 +152,45 @@ export function OverviewView({
           </p>
         </div>
       </div>
+
+      {/* Connected Apps & Multi-IDE Status Strip */}
+      {ideTargets.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-surface px-4 py-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-fg-2">
+              <Layers className="h-3.5 w-3.5 text-signal" strokeWidth={1.5} />
+              {t("overview.connectedApps")}:
+            </span>
+            {ideTargets.map((ide) => (
+              <span
+                key={ide.id}
+                className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[11px] ${
+                  ide.synced
+                    ? "border-ok/30 bg-ok/10 text-ok-fg"
+                    : ide.detected
+                      ? "border-signal/30 bg-signal/10 text-signal"
+                      : "border-soft bg-sidebar text-fg-muted"
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    ide.synced ? "bg-ok" : ide.detected ? "bg-signal" : "bg-fg-muted/50"
+                  }`}
+                />
+                {ide.name}
+              </span>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate("ides")}
+            className="inline-flex items-center gap-1 rounded-md border border-strong bg-sidebar px-2.5 py-1 text-xs font-medium text-fg hover:bg-elevated transition-colors duration-150"
+          >
+            <span>{t("overview.manageApps")}</span>
+            <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.5} />
+          </button>
+        </div>
+      )}
 
       {/* Asymmetric two-column operational layout */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">

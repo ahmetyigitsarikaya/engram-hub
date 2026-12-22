@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Cloud,
   HardDrive,
+  Layers,
   Loader2,
   Menu,
   Search,
@@ -21,6 +22,7 @@ import { CloudOnboardingModal } from "./components/CloudOnboardingModal";
 import { CommandPalette } from "./components/CommandPalette";
 import { useI18n } from "./i18n/I18nContext";
 import { LanguageSwitcher } from "./i18n/LanguageSwitcher";
+import { AppsView } from "./views/AppsView";
 import { AuditCenterView } from "./views/AuditCenterView";
 import { BrainView } from "./views/BrainView";
 import { CloudAccountView } from "./views/CloudAccountView";
@@ -43,6 +45,7 @@ import type {
 
 const NAV_ITEMS: Array<{ id: NavSection; labelKey: Parameters<ReturnType<typeof useI18n>["t"]>[0]; icon: typeof Activity }> = [
   { id: "overview", labelKey: "nav.overview", icon: Activity },
+  { id: "ides", labelKey: "nav.ides", icon: Layers },
   { id: "audit", labelKey: "nav.audit", icon: ShieldCheck },
   { id: "store", labelKey: "nav.store", icon: Store },
   { id: "skills", labelKey: "nav.skills", icon: BookOpen },
@@ -153,7 +156,13 @@ export default function App() {
   async function handleRunSync() {
     setBusy(true);
     await pushActivity(t("act.syncTitle"), async () => {
-      const res = await apiFetch<{ doctor: DoctorReport }>("/api/actions/sync", { method: "POST" });
+      const [res] = await Promise.all([
+        apiFetch<{ doctor: DoctorReport }>("/api/actions/sync", { method: "POST" }),
+        apiFetch("/api/ide/sync", {
+          method: "POST",
+          body: JSON.stringify({ targets: ["all"], profile: "all" }),
+        }).catch(() => null),
+      ]);
       setDoctor(res.doctor);
       await refreshCore();
       return t("act.syncOk");
@@ -350,6 +359,7 @@ export default function App() {
               onNavigate={(s) => navigateTo(s)}
             />
           )}
+          {section === "ides" && <AppsView onActivity={pushActivity} />}
           {section === "audit" && (
             <AuditCenterView
               repoRoot={overview?.repo_root || "."}

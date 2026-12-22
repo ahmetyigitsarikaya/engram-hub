@@ -157,7 +157,7 @@ export function AuditCenterView({ repoRoot, onRefreshCore, onActivity }: Props) 
       });
       setActiveProfile(name);
       onRefreshCore();
-      return `${name} profili Antigravity ile eşitlendi.`;
+      return `${name} profili bağlı uygulamalarla eşitlendi.`;
     });
   }
 

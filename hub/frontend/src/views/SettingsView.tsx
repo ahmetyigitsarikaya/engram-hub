@@ -121,7 +121,7 @@ export function SettingsView({ skills, onRefreshAll, onActivity }: Props) {
       });
       await loadAll();
       onRefreshAll();
-      return "Önceki sürüm geri yüklendi ve Antigravity eşitlendi.";
+      return "Önceki sürüm geri yüklendi ve bağlı uygulamalar eşitlendi.";
     });
   }
 

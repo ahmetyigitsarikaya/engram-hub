@@ -93,7 +93,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
         body: JSON.stringify({ confirm: true }),
       });
       onRefresh();
-      return `${pkg.id} başarıyla kuruldu ve Antigravity ile eşitlendi.`;
+      return `${pkg.id} başarıyla kuruldu ve bağlı uygulamalarla eşitlendi.`;
     });
     setSelectedPkg(null);
   }
@@ -201,7 +201,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
         <div>
           <h1 className="text-2xl font-medium tracking-tight text-fg">Store</h1>
           <p className="mt-1 text-sm text-fg-2">
-            Antigravity uyumlu resmi ve doğrulanmış topluluk skill, araç, MCP ve iş akışı kataloğu
+            Çoklu IDE uyumlu (Antigravity, Claude Code, Cursor, Codex, OpenCode) resmi ve doğrulanmış topluluk skill, araç, MCP ve iş akışı kataloğu
           </p>
         </div>
 
@@ -370,7 +370,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
                   {selectedPkg.antigravity_compatible && (
                     <span className="inline-flex items-center gap-1 rounded border border-signal/30 bg-signal/10 px-2 py-0.5 text-[11px] text-signal">
                       <ShieldCheck className="h-3 w-3" strokeWidth={1.5} />
-                      Antigravity Uyumlu
+                      Çoklu IDE Uyumlu
                     </span>
                   )}
                 </div>

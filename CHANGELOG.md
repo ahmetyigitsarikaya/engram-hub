@@ -4,6 +4,14 @@ All notable changes to `engram-hub` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.0] - 2026-12-22
+
+### Added
+- **Universal Multi-IDE Global Sync Engine (`tools/ide_sync.py`, `engram_cli.py ide`)**: Auto-detects, syncs, and cleanly disconnects skills, global rules, and the `agent-brain` MCP server across **Google Antigravity**, **Claude Code** (`~/.claude/CLAUDE.md`, `~/.claude/skills/`, `~/.claude.json`), **Cursor** (`~/.cursor/rules/*.mdc`, `~/.cursor/skills/`, `~/.cursor/mcp.json`), **OpenAI Codex CLI** (`~/.codex/AGENTS.md`, `~/.codex/skills/`, `~/.codex/config.toml`), **OpenCode** (`~/.config/opencode/AGENTS.md`, `skills/`, `opencode.json`), and **Windsurf** (`~/.codeium/windsurf/`). Strictly non-destructive via `AISKILLSET` markers, merge-only JSON/TOML, and `.engram_synced_manifest.json` skill isolation.
+- **Expanded Workspace Exporter (`tools/ide_exporter.py`)**: Added full project-level export support for 7 targets (`claude`, `cursor`, `codex`, `opencode`, `windsurf`, `vscode`, `agents`) including workspace MCP configs (`.mcp.json`, `.cursor/mcp.json`, `.codex/config.toml`, `opencode.json`, `.vscode/mcp.json`).
+- **Hub Multi-IDE UI & API (`AppsView.tsx`, `IdeSyncPanel.tsx`, `OverviewView.tsx`, `routes_platform.py`)**: Added dedicated `Apps & IDEs` (`Uygulamalar & IDE`) sidebar view with profile selector, one-click Sync/Disconnect/Export, live Connected Apps status strip on Overview, unified `Sync All Apps` action, and TR/EN bilingual multi-IDE copy (`100/100` frontend & a11y audits).
+- **Regression Suite (`tests/test_multi_ide_support.py`)**: Verified global sync/unsync user-data preservation across all 5 additional IDEs, all 7 workspace export targets, and Hub Multi-IDE REST endpoints (`63/63` tests passing).
+
 ## [2.3.0] - 2026-12-19
 
 ### Added
