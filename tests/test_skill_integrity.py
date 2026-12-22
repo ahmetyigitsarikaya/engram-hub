@@ -30,7 +30,7 @@ class TestSkillAndWorkflowIntegrity(unittest.TestCase):
         cat = json.loads((REPO_ROOT / "registry" / "catalog.json").read_text(encoding="utf-8"))
         ok, errs = validate_catalog(cat)
         self.assertTrue(ok, f"Catalog errors: {errs}")
-        self.assertEqual(len(cat["packages"]), 79)
+        self.assertEqual(len(cat["packages"]), 526)
         self.assertEqual(len(cat["bundles"]), 10)
 
 

@@ -34,6 +34,7 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const [tierFilter, setTierFilter] = useState<string>("all");
+  const [visibleCount, setVisibleCount] = useState<number>(48);
   const [selectedPkg, setSelectedPkg] = useState<CatalogPackage | null>(null);
   const [previewReport, setPreviewReport] = useState<SecurityReport | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -315,8 +316,14 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
 
       {/* Package list */}
       {typeFilter !== "bundle" && (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {filteredPackages.map((pkg) => (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between text-xs text-fg-muted font-mono tabular-nums">
+            <span>
+              {Math.min(visibleCount, filteredPackages.length)} / {filteredPackages.length}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {filteredPackages.slice(0, visibleCount).map((pkg) => (
             <button
               key={pkg.id}
               type="button"
@@ -350,6 +357,18 @@ export function StoreView({ catalog, onRefresh, onActivity }: Props) {
               </div>
             </button>
           ))}
+          </div>
+          {filteredPackages.length > visibleCount && (
+            <div className="flex justify-center pt-2">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((c) => c + 48)}
+                className="rounded-lg border border-strong bg-surface px-4 py-2 text-xs font-medium text-fg hover:bg-elevated transition-colors duration-150"
+              >
+                +48 ({filteredPackages.length - visibleCount})
+              </button>
+            </div>
+          )}
         </div>
       )}
 
